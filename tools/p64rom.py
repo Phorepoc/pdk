@@ -21,7 +21,10 @@ device), u32 flags (1 = the secondary process), u32 offset, u32 size}, then the 
 built-in device's data is its u32 id; the kernel's board hook supplies the factory.
 
     p64rom.py <args file> <out.bin> --images DIR [--images DIR ...] [--builtin-device Z=ldd:<id> ...]
-              [--secondary-name efile.exe] [--list out.txt]
+              [--xip Z=<32-bit source> ...] [--omit <file>] [--secondary-name efile.exe] [--list out.txt]
+
+An --xip image is the 64-bit image of its ROM leaf name, else of its 32-bit source's leaf name (the SSM ROM's
+estart.exe is e32strt.exe). --omit names images left out on purpose; each one is reported.
 """
 import argparse
 import os
@@ -79,13 +82,14 @@ def leaf(zpath):
     return zpath.replace("/", "\\").split("\\")[-1].lower()
 
 
-def collect(pairs, image_dirs, secondary):
+def collect(pairs, image_dirs, secondary, omit=frozenset(), omitted=None):
     """[(rom path, kind, flags, data)] in list order, or SystemExit with every problem."""
     index = {}
     for d in image_dirs:
         for f in sorted(os.listdir(d)):
             index.setdefault(f.lower(), os.path.join(d, f))
     errors, ents, seen = [], [], {}
+    omitted = [] if omitted is None else omitted
     for opt, val in pairs:
         if opt not in ("--xip", "--data", "--builtin-device"):
             continue
@@ -105,7 +109,11 @@ def collect(pairs, image_dirs, secondary):
                 continue
             host, data, kind = "@" + src, struct.pack("<I", int(num)), KIND_DEVICE
         elif opt == "--xip":
-            host = index.get(leaf(rom))
+            if leaf(rom) in omit:
+                omitted.append(rom)
+                continue
+            # the image of the ROM path's leaf name; else of the 32-bit source's (Sys\Bin\estart.exe = e32strt.exe)
+            host = index.get(leaf(rom)) or index.get(leaf(src))
             if host is None:
                 errors.append("%s: no 64-bit image %s in %s" % (rom, leaf(rom), ", ".join(image_dirs)))
                 continue
@@ -175,9 +183,22 @@ def main(argv=None):
                     help="a device linked into the kernel, 'Z-path=ldd:<id>|pdd:<id>' (as rombuild.py's option)")
     ap.add_argument("--secondary-name", default="efile.exe")
     ap.add_argument("--list", help="also write the packed list (kind, size, ROM path) here")
+    ap.add_argument("--xip", action="append", default=[],
+                    help="an image beyond the args file, 'Z-path=32-bit source' (the recipe's own core images)")
+    ap.add_argument("--omit", help="a file of image leaf names left out on purpose (# comments: the reason), "
+                    "each one reported; anything else missing still fails")
     a = ap.parse_args(argv)
-    pairs = read_args(a.args_file) + [("--builtin-device", v) for v in a.builtin_device]
-    ents = collect(pairs, a.images, a.secondary_name)
+    pairs = read_args(a.args_file) + [("--xip", v) for v in a.xip] + [("--builtin-device", v) for v in a.builtin_device]
+    omit = set()
+    if a.omit:
+        for l in open(a.omit, encoding="utf-8"):
+            l = l.split("#", 1)[0].strip().lower()
+            if l:
+                omit.add(l)
+    omitted = []
+    ents = collect(pairs, a.images, a.secondary_name, frozenset(omit), omitted)
+    for r in omitted:
+        print("p64rom: omitted (%s): %s" % (a.omit, r))
     blob = pack(ents)
     with open(a.out, "wb") as f:
         f.write(blob)
