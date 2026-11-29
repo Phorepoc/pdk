@@ -244,7 +244,9 @@ func commands(app *cli.App) []*cli.Command {
 			Group: "component", Name: "build", Operands: "[<component>...]",
 			Summary: "Build components into images",
 			Description: "Compiles each component from its real .mmp with the modern toolchain and writes its " +
-				"E32Image: x32 images into <build>/x32img, ARM images into <build>/arm.\n\n" +
+				"image: x32 images into <build>/x32img, ARM images into <build>/arm, the 64-bit (LP64) ones into " +
+				"<build>/arm64img and <build>/x64img (name euser first there: it is built from the architecture's " +
+				"own source list).\n\n" +
 				"-r also builds everything the named components link against, providers first. -A builds every " +
 				"registered component, providers first (ARM: every component, in registry order); a component that fails is reported and the " +
 				"build goes on. Run \"phe component resources\" first: components include the .rsg headers it " +
@@ -252,7 +254,7 @@ func commands(app *cli.App) []*cli.Command {
 			Flags: func(fs *flag.FlagSet) {
 				fs.Bool("r", false, "recursive: also everything the components link against, providers first")
 				fs.Bool("A", false, "every registered component")
-				fs.String("arch", "x32", "the `architecture`: x32 (amd64 CPU, 32-bit pointers) or arm")
+				fs.String("arch", "x32", "the `architecture`: x32 (amd64 CPU, 32-bit pointers), arm, or the 64-bit arm64 and x64")
 				fs.String("shard", "", "with -A: only every n-th component from the i-th (`i/n`, a CI matrix job's share)")
 				fs.Bool("compile-only", false, "compile the objects, link nothing (the shards of a split build; a later -A links)")
 				boardFlag(fs)
@@ -262,6 +264,7 @@ func commands(app *cli.App) []*cli.Command {
 				{What: "A component and everything below it:", Cmd: "component build -r avkon"},
 				{What: "Everything (a clean build):", Cmd: "component build -A -b myboard"},
 				{What: "An ARM image for a phone:", Cmd: "component build -b myboard -arch arm phetty"},
+				{What: "64-bit (AArch64) images, euser first:", Cmd: "component build -arch arm64 euser estor bafl"},
 			},
 			Aliases: []string{"build", "closure=-r", "all=-A", "arm=-arch arm"},
 			Run: func(fs *flag.FlagSet, args []string) error {
@@ -271,8 +274,8 @@ func commands(app *cli.App) []*cli.Command {
 					return cli.Usagef("-A and component names together")
 				case !all && len(args) == 0:
 					return cli.Usagef("which components? (or -A for all)")
-				case arch != "x32" && arch != "arm":
-					return cli.Usagef("-arch %s: x32 or arm", arch)
+				case arch != "x32" && arch != "arm" && arch != "arm64" && arch != "x64":
+					return cli.Usagef("-arch %s: x32, arm, arm64 or x64", arch)
 				case arch == "arm" && rec:
 					return cli.Usagef("-r is x32 only for now")
 				}
@@ -291,6 +294,17 @@ func commands(app *cli.App) []*cli.Command {
 						return python(fs, "tools/emitter/build_mmp.py", append([]string{"--all"}, extra...)...)
 					}
 					return python(fs, "tools/emitter/build_mmp.py", append(args, extra...)...)
+				}
+				if arch == "arm64" || arch == "x64" {
+					// the x32 driver's 64-bit arch table entries (build_mmp_x32.py ARCHES)
+					a := append([]string{"--arch", arch}, extra...)
+					switch {
+					case all:
+						return python(fs, "tools/emitter/build_mmp_x32.py", append(a, "--all")...)
+					case rec:
+						return python(fs, "tools/emitter/build_mmp_x32.py", append(append(a, "--closure"), args...)...)
+					}
+					return python(fs, "tools/emitter/build_mmp_x32.py", append(a, args...)...)
 				}
 				switch {
 				case all:

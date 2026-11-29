@@ -42,6 +42,20 @@ REPOS="mysoc myboard mesa-symbian tls"            # the repositories it is made 
 RELEASE=recipes/release.sh                        # makes the release files into $OUT (CI and `phe image release`)
 ```
 
+### The 64-bit architectures
+
+`phe component build -arch arm64` and `-arch x64` build the same registry components from the same `.mmp` files for
+the 64-bit (LP64) ports: AArch64 at ARMv8.0-A, and x86-64. `tools/emitter/build_mmp_x32.py` is the one driver for x32,
+arm64 and x64; its arch table (`ARCHES`) names what the CPU and the ABI force: the compiler, the machine options, the
+CPU macro, the user runtime and the output directory (`<build>/arm64img`, `<build>/x64img`). The 64-bit images are
+linked `-shared` and packed by `tools/emitter/p64image.py`; their export lists keep the 32-bit `.def` ordinals
+(`tools/emitter/lp64_def.py`). euser is built by name first (`phe component build -arch arm64 euser ...`).
+
+Core owns what the 64-bit build compiles in: the user runtime of each architecture (`os/toolchain/arm64`,
+`os/toolchain/x64`, the shared `os/toolchain/user64`) and the LP64 type model with the kernel headers' and euser's
+LP64 fixes as whole-file shims (`os/toolchain/shims/lp64_eka`), which only the 64-bit builds put on their include
+path. A board's `ARCH` is still x32 or arm: 64-bit boards, kernels and ROMs are later steps.
+
 `phe` finds boards by looking for a `board.conf` in each checkout next to core, so a new board needs no change
 anywhere else. `board.lock`, next to it, pins the commit of each repository a release is built from
 (`tools/board_lock.sh <board repository>` in the pdk).
