@@ -137,9 +137,9 @@ The list per component is in `stub-audit-replaced-sources.md`.
 * **R8** WLAN hardware init (`CWlanHwInit`, `wlmserversrv`): by design the board supplies it -- the board with a WLAN chip answers its data and MAC address; the board without one answers no data and KErrNotFound. Only a core layer built alone shows the stub, hence the `board` flag.
 * **R10** (stand-in, no link stub) `rcse`, see above.
 * **R64** the 64-bit bring-up (flag `lp64`: valid only in `arm64.allow` and `x64.allow`): a name whose provider is not
-  built for arm64 or x64 yet (libstdcpp on arm64; its callers stub what they import) or that the provider does not export yet (typeinfo names `_ZTI*`). Each line goes when the
-  provider builds; the lists were made from a bulk build in which 1826 of 1834 (arm64) and 1827 of 1834 (x64)
-  image components reached an image, so a component that starts to link brings its stubs as new ones.
+  built for arm64 or x64 yet or that the provider does not export yet (typeinfo names `_ZTI*`). Each line goes when the
+  provider exports the name; the lists were made from a bulk build in which every image component reached an image on
+  both arches (1829 of 1834; the other 5 are resource-only), so a new component that links brings its stubs as new ones.
 
 ## Plans (assessed 2026-11-04, nothing started)
 

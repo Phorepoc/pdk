@@ -69,8 +69,6 @@ R64 avkon.dll _ZTI12MLineBreaker
 R64 avkon.dll _ZTI28MCenRepNotifyHandlerCallback
 R64 avkonfep.dll _ZTI15MFormCustomDraw
 R64 avkonfep.dll _ZTI28MCenRepNotifyHandlerCallback
-R64 browsercache.dll _ZN13MemoryManager12AddCollectorEP16MMemoryCollector
-R64 browsercache.dll _ZN13MemoryManager15RemoveCollectorEP16MMemoryCollector
 R64 browsercache.dll _ZTI28MCenRepNotifyHandlerCallback
 R64 btdevmodel.dll _ZTI31MBluetoothPhysicalLinksNotifier
 R64 btengdiscovery.dll _ZTI17MSdpAgentNotifier
@@ -100,8 +98,6 @@ R64 commonui.dll _ZTI7MParser
 R64 commsdatcreator.dll _ZTIN8CommsDat17CMDBRecordSetBaseE
 R64 cone.dll _ZTI18CBaActiveScheduler
 R64 connmon.dll _ZTIN8CommsDat17CMDBRecordSetBaseE
-R64 cpserver.exe _ZN13MemoryManager18CloseFastAllocatorEP10RAllocator
-R64 cpserver.exe _ZN13MemoryManager21SwitchToFastAllocatorEv
 R64 ctsecdialogimpl.dll _ZTI17MCTTokenInterface
 R64 devinfosupport.exe _ZTIN8CommsDat16CMDBNumFieldBaseE
 R64 devinfosupportcommon.dll _ZTI10MStreamBuf
@@ -395,8 +391,6 @@ R1 hitchcock.dll m3gTransformVec4
 R1 hitchcock.dll m3gTranslate
 R64 hlpmodel.dll _ZTI8CPicture
 R64 hnmetadatamodel.dll _ZTI28MCenRepNotifyHandlerCallback
-R64 hspsthemeserver.exe _ZN13MemoryManager18CloseFastAllocatorEP10RAllocator
-R64 hspsthemeserver.exe _ZN13MemoryManager21SwitchToFastAllocatorEv
 R64 http.dll _ZTIN8CommsDat17CMDBRecordSetBaseE
 R64 httputils.dll _ZTIN8CommsDat17CMDBRecordSetBaseE
 R64 keylockpolicyapi.dll _ZTI28MCenRepNotifyHandlerCallback
