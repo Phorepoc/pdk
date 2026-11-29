@@ -10,14 +10,14 @@ phe component build [-Ar] [-compile-only] [-arch <architecture>] [-b <board>] [-
 
 ## Description
 
-Compiles each component from its real .mmp with the modern toolchain and writes its E32Image: x32 images into <build>/x32img, ARM images into <build>/arm.
+Compiles each component from its real .mmp with the modern toolchain and writes its image: x32 images into <build>/x32img, ARM images into <build>/arm, the 64-bit (LP64) ones into <build>/arm64img and <build>/x64img (name euser first there: it is built from the architecture's own source list).
 
 -r also builds everything the named components link against, providers first. -A builds every registered component, providers first (ARM: every component, in registry order); a component that fails is reported and the build goes on. Run "phe component resources" first: components include the .rsg headers it generates.
 
 ## Options
 
 - `-A`: Every registered component.
-- `-arch <architecture>`: The architecture: x32 (amd64 CPU, 32-bit pointers) or arm (default: x32).
+- `-arch <architecture>`: The architecture: x32 (amd64 CPU, 32-bit pointers), arm, or the 64-bit arm64 and x64 (default: x32).
 - `-b <board>`: Build for this board ("phe board list"): core plus the board's adaptation repositories. Without it, the adaptations in PHOREPOC_ADAPTATIONS.
 - `-compile-only`: Compile the objects, link nothing (the shards of a split build; a later -A links).
 - `-r`: Recursive: also everything the components link against, providers first.
@@ -47,6 +47,12 @@ An ARM image for a phone:
 
 ```sh
 phe component build -b myboard -arch arm phetty
+```
+
+64-bit (AArch64) images, euser first:
+
+```sh
+phe component build -arch arm64 euser estor bafl
 ```
 
 ## Formerly
