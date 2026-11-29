@@ -36,6 +36,26 @@ SUPCXX_MEMBERS = ["dyncast.o", "tinfo.o", "tinfo2.o", "class_type_info.o", "si_c
                   "vmi_class_type_info.o", "array_type_info.o", "enum_type_info.o", "function_type_info.o",
                   "fundamental_type_info.o", "pbase_type_info.o", "pmem_type_info.o", "pointer_type_info.o"]
 
+# The file server and the HAL client: no registry entry and no .mmp of their own on x32 either (the x32 builders are
+# build_efsrv_x32.py, build_hal_x32.py, build_efile_x32.py, called by the ROM recipe). Here they are built by
+# build_base() in every bulk build, right after euser, because nearly every component imports efsrv. Their sources
+# are core's os/toolchain/user64/<name>.tus (the .mmh lists); uids and export tables are the 2010 mmps' and defs'.
+_FS = "userlibandfileserver/fileserver"
+BASE = {
+    "hal": dict(rom="hal.dll", exe=False, uid2=0x1000008D, uid3=0x100039E8, def_="halservices/hal/eabi/halu.def",
+                libs=["euser"], defs=[]),
+    "efsrv": dict(rom="efsrv.dll", exe=False, uid2=0x1000008D, uid3=0x100039E4, def_=_FS + "/eabi/efsrvu.def",
+                  libs=["euser", "hal"], defs=[]),
+    "efile": dict(rom="efile.exe", exe=True, uid2=0x1000008D, uid3=0x100039E3, def_=_FS + "/eabi/efileu.def",
+                  libs=["euser", "efsrv", "hal"], defs=["-DSYMBIAN_DISTINCT_LOCALE_MODEL"],
+                  stack=0x5000, heap=(0x1000, 0x800000)),
+}
+BASE_ORDER = ["euser", "hal", "efsrv", "efile"]       # providers first: what a bulk build links before the registry's
+
+# key -> the LIBRARY stems that were not built when it was linked (their imports went to stubs); relink() links each
+# again once one of them exists (a provider built later in the same pass, or an import cycle such as fntstr/fbscli)
+WAITING: dict = {}
+
 
 def _run(cmd, **kw):
     return subprocess.run(cmd, capture_output=True, text=True, errors="replace", **kw)
@@ -88,6 +108,8 @@ def _provider(B, stem: str):
     """(rom, elf, export list) of a LIBRARY entry, or None when it is not built for this architecture."""
     if stem == "euser":
         rom = "euser.dll"
+    elif stem in BASE:
+        rom = BASE[stem]["rom"]
     elif stem in B.C.COMPONENTS:
         mm = B.MMP.parse(os.path.join(B.MMP.BASE, B.mmp_of(B.C.COMPONENTS[stem])), B.MMP_DEFS)
         rom = B.C.rom_name(stem, mm.targettype)
@@ -102,7 +124,7 @@ def _frozen(B, key: str) -> str:
 
 
 def _exports(B, key, comp, m, defined: set[str], work: str) -> list[str]:
-    if m.is_exe:
+    if m.is_exe and m.targettype != "exexp":       # (an exexp EXE exports by its .def, as a DLL: efile)
         return []
     defp = ((B.MMP.nocase(os.path.join(B.MMP.BASE, comp["def"])) or os.path.join(B.MMP.BASE, comp["def"]))
             if "def" in comp else m.def_path())
@@ -170,6 +192,9 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
         (provs if p else missing).append(p or st)
     if missing:
         print(f"  ! LIBRARY {', '.join(missing)}: not built for {B.ARCH} (their imports -> stubs)")
+        WAITING[key] = set(missing)         # relink() links it again once one of them is built
+    else:
+        WAITING.pop(key, None)
     provided = {}
     for rom_p, _elf, lst in provs:
         for n in P64.read_def(lst):
@@ -279,3 +304,117 @@ def build_euser(B) -> int:
     print(f"  wrote {os.path.relpath(out, B.BUILD)} ({len(img)} B, {len(names) - len(extra)} euseru.def ordinals, "
           f"{len(extra)} additions)")
     return 0
+
+
+class _BaseMmp:
+    """What link() and _pack() read of a parsed .mmp, for the BASE images (which have no registry entry)."""
+
+    def __init__(self, key, b):
+        self.target, self.is_exe = b["rom"], b["exe"]
+        self.targettype = "exexp" if b["exe"] else "dll"
+        self.uids = [b["uid2"], b["uid3"]]
+        self.libs = [l + ".lib" for l in b["libs"]]
+        self.deffile = b["def_"]
+        self.stack = b.get("stack", 0)
+        self.heap = b.get("heap", (0, 0))
+
+    def def_path(self):
+        return None
+
+
+def _hal_tables(B, work: str) -> list[str]:
+    """hal_values.cpp + hal_config.cpp from the board's hal/values.hda and hal/config.hcf (os/board/hal of the merged
+    os/ tree; a core build without a board: the 2010 template variant's), by the 2010 generator halcfg.pl."""
+    hal = os.path.join(B.KHS, "halservices", "hal")
+    board = os.path.join(B.OS_ROOT, "board", "hal")
+    if not os.path.isfile(os.path.join(board, "values.hda")):
+        board = os.path.join(B.KHS, "bsptemplate", "asspandvariant", "template_variant", "hal")
+    out = []
+    for opt, src, name in (([], "values.hda", "hal_values.cpp"), (["-x"], "config.hcf", "hal_config.cpp")):
+        dst = os.path.join(work, name)
+        r = _run(["perl", os.path.join(hal, "halcfg.pl"), *opt, os.path.join(hal, "inc", "hal_data.h"),
+                  os.path.join(board, src), dst + ".new"])
+        if r.returncode:
+            raise SystemExit(f"halcfg.pl {src}: {(r.stdout + r.stderr)[-600:]}")
+        # unchanged content keeps the file (and so the object's cache key) as it was
+        if not os.path.isfile(dst) or open(dst, "rb").read() != open(dst + ".new", "rb").read():
+            os.replace(dst + ".new", dst)
+        else:
+            os.remove(dst + ".new")
+        out.append(dst)
+    return out
+
+
+def build_base(B, key: str) -> int:
+    """hal.dll, efsrv.dll or efile.exe for this architecture (BASE): the sources of os/toolchain/user64/<key>.tus,
+    each through the LP64 shims and the source view, compiled with the component flags, linked as any component."""
+    b = BASE[key]
+    m = _BaseMmp(key, b)
+    work = os.path.join(B.WORK_ROOT, key)
+    os.makedirs(work, exist_ok=True)
+    os.makedirs(B.IMG_OUT, exist_ok=True)
+    srcs = []
+    for line in open(os.path.join(B.OS_ROOT, "toolchain", "user64", key + ".tus")):
+        t = line.split("#")[0].strip()
+        if t:
+            p = os.path.join(B.KHS, t)
+            if not os.path.isfile(p):
+                raise SystemExit(f"{key}.tus: {t} does not exist")
+            srcs.append(B.lp64_source(p))
+    if key == "hal":
+        srcs += _hal_tables(B, work)
+    print(f"=== {key}: {b['rom']} ({m.targettype}) -> {b['rom']}   [{len(srcs)} sources]")
+    fs = os.path.join(B.KHS, *_FS.split("/"))
+    quote = [os.path.join(fs, d) for d in ("inc", "sfile", "sfsrv", "ftrace")]
+    dirs = [os.path.join(fs, d) for d in ("sfsrv", os.path.join("sfsrv", "traces"), "sfile", os.path.join("sfile", "traces"),
+                                          "inc", "ftrace", "srom", "sfat32")]
+    dirs.append(os.path.join(B.KHS, "halservices", "hal", "src"))
+    kind = "-D__EXE__" if m.is_exe else "-D__DLL__"
+    flags = (B.BASE_FLAGS + B.BASE_DEFS + [kind] + b["defs"]
+             + [x for d in quote for x in ("-iquote", B.lp64_dir(d))]
+             + [f"-I{B.lp64_dir(d)}" for d in dirs] + B.BASE_INCS + B.PRE)
+    rt_flags = B.BASE_FLAGS + B.BASE_DEFS + [kind] + B.BASE_INCS + B.PRE
+    entry_src, rt = runtime(B, m, {}, b["uid3"])
+    jobs = [(s, os.path.join(work, f"{i:03d}_{os.path.basename(s)}.o"), flags) for i, s in enumerate(srcs)]
+    objs = [o for _, o, _ in jobs]
+    jobs.append((entry_src[0], os.path.join(work, "rt_entry.o"), rt_flags + entry_src[1]))
+    jobs += [(s, os.path.join(work, "rt_" + os.path.basename(s) + ".o"), rt_flags + extra) for s, extra in rt]
+    import concurrent.futures as cf
+    failed = []
+    with cf.ThreadPoolExecutor(B.JOBS) as ex:
+        for src, rc, out in ex.map(lambda j: B.compile_one(*j), jobs):
+            if rc:
+                failed.append((src, out))
+    for src, out in failed[:12]:
+        print(f"  COMPILE FAIL {src}")
+        for l in [l for l in out.splitlines() if "error" in l][:3]:
+            print("      " + l[-220:])
+    if failed:
+        print(f"  {len(failed)}/{len(jobs)} TUs failed")
+        return 1
+    if B.COMPILE_ONLY:
+        return 0
+    comp = {"def": os.path.join(B.KHS, *b["def_"].split("/"))}
+    if m.is_exe:
+        comp.update(stack=b["stack"], heap_max=b["heap"][1])
+    return link(B, key, comp, m, b["rom"], work, objs, [], b["uid2"], b["uid3"], flags, rt_flags, False)
+
+
+def relink(B, build_one, passes: int = 4) -> int:
+    """Link again what was linked before a provider of its existed (its imports from that provider went to stubs):
+    a provider later in the bulk order, or an import cycle (fntstr and fbscli import each other). The objects are
+    reused (objcache), so a pass only links. The x32 build does the same with `phe component stale`."""
+    rc = 0
+    for n in range(1, passes + 1):
+        keys = sorted(k for k, miss in WAITING.items() if any(_provider(B, st) for st in miss))
+        if not keys:
+            break
+        print(f"relink pass {n}: {len(keys)}: {' '.join(keys)[:300]}")
+        for k in keys:
+            try:
+                rc |= build_one(k)
+            except (SystemExit, Exception) as e:     # noqa: BLE001 -- one failure must not stop the pass
+                print(f"  FAILED: {str(e)[:1500]}")
+                rc = 1
+                WAITING.pop(k, None)
+    return rc

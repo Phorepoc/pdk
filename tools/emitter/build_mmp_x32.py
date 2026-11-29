@@ -224,16 +224,67 @@ if LP64:
 
 
 def lp64_source(src: str) -> str:
-    """A source with an LP64 whole-file shim compiles from the shim: kernel/eka ones in core os/toolchain/shims/lp64_eka,
-    any other in shims/lp64_src (its path below the Symbian source root)."""
+    """A source with an LP64 whole-file shim compiles from the shim: kernel/eka ones in core os/toolchain/shims/lp64_eka;
+    a source in a directory that shims/lp64_src has copies for (by its path below the Symbian source root) compiles
+    from that directory's view (lp64_dir), where the shims replace the originals."""
     if not LP64:
         return src
-    for root, shims in ((EKA, LP64_SHIMS), (SYMBIAN, LP64_SRCS)):
-        if src.startswith(root + os.sep):
-            alt = os.path.join(shims, os.path.relpath(src, root))
-            if os.path.isfile(alt):
-                return alt
-    return src
+    if src.startswith(EKA + os.sep):
+        alt = os.path.join(LP64_SHIMS, os.path.relpath(src, EKA))
+        if os.path.isfile(alt):
+            return alt
+    d = lp64_dir(os.path.dirname(src))
+    return os.path.join(d, os.path.basename(src)) if d != os.path.dirname(src) else src
+
+
+def _lp64_view() -> str:
+    """BUILD/lp64-view: the Symbian source root with the shims of shims/lp64_src laid over it. Each directory on the way
+    to a shim is a real directory whose other entries link to the originals, so a source compiled from there includes
+    the shimmed headers beside it (quoted includes search the includer's own directory first), and relative includes
+    (../inc/...) stay inside the view. Made once per build tree, from the shim tree."""
+    view = os.path.join(BUILD, "lp64-view")
+    stamp = os.path.join(view, ".shims")
+    have = sorted(os.path.relpath(os.path.join(r, f), LP64_SRCS) for r, _d, fs in os.walk(LP64_SRCS) for f in fs)
+    if os.path.isfile(stamp) and open(stamp).read() == "\n".join(have):
+        return view
+    if os.path.isdir(view):
+        shutil.rmtree(view)
+    dirs = {""}
+    for f in have:
+        d = os.path.dirname(f)
+        while d:
+            dirs.add(d)
+            d = os.path.dirname(d)
+    for d in sorted(dirs):
+        os.makedirs(os.path.join(view, d), exist_ok=True)
+        orig = os.path.join(SYMBIAN, d)
+        names = set(os.listdir(orig)) if os.path.isdir(orig) else set()
+        names |= set(os.listdir(os.path.join(LP64_SRCS, d))) if os.path.isdir(os.path.join(LP64_SRCS, d)) else set()
+        for n in sorted(names):
+            r = os.path.join(d, n)
+            if r in dirs:
+                continue
+            shim = os.path.join(LP64_SRCS, r)
+            os.symlink(shim if os.path.isfile(shim) else os.path.join(orig, n), os.path.join(view, r))
+    open(stamp, "w").write("\n".join(have))
+    return view
+
+
+_LP64_VIEW = None
+
+
+def lp64_dir(d: str) -> str:
+    """A directory of the Symbian source as the 64-bit builds see it: its view (_lp64_view) when shims/lp64_src has
+    copies in it or below it, else itself. x32 builds: always itself."""
+    global _LP64_VIEW
+    if not LP64 or not d.startswith(SYMBIAN + os.sep):
+        return d
+    rel = os.path.relpath(d, SYMBIAN)
+    if not os.path.isdir(os.path.join(LP64_SRCS, rel)):
+        return d
+    if _LP64_VIEW is None:
+        _LP64_VIEW = _lp64_view()
+    return os.path.join(_LP64_VIEW, rel)
 
 # name -> (rom name, def path, export-sidecar path)
 BUILTIN = {
@@ -464,9 +515,9 @@ def build(key: str) -> int:
     os.makedirs(IMG_OUT, exist_ok=True)
     print(f"=== {key}: {m.target} ({m.targettype}) -> {rom}   [{len(m.sources)} sources]")
 
-    incs = [x for p in m.userinc for x in ("-iquote", p)] + sf_layout(comp, m)
+    incs = [x for p in m.userinc for x in ("-iquote", lp64_dir(p))] + sf_layout(comp, m)
     noinc = comp.get("noinc", [])
-    user_sys = [f"-I{p}" for p in m.userinc + m.sysinc
+    user_sys = [f"-I{lp64_dir(p)}" for p in m.userinc + m.sysinc
                 if not any(n in p.replace("\\", "/").lower() for n in noinc)]
     kind = "-D__EXE__" if m.is_exe else "-D__DLL__"
     # X32_DEFS="<key>:<MACRO>[,<key>:<MACRO>...]" -- opt-in diagnostic builds without a registry edit,
@@ -1038,6 +1089,9 @@ def main() -> int:
                         if not c.get("arm_only") and not c.get("package_only") and (not c.get("needs") or has_layer(c["needs"]))])
         print(f"all: {len(keys)} components")
         prune_gated(C.COMPONENTS, [IMG] + ([IMG_OUT] if S4 else []), keys)
+        if LP64:                        # the 64-bit base first: euser, hal, efsrv, efile (lp64link.BASE_ORDER)
+            import lp64link
+            keys = lp64link.BASE_ORDER + [k for k in keys if k not in lp64link.BASE_ORDER]
     if keys[:1] == ["--list-closure"]:
         print(" ".join(closure(keys[1:])))
         return 0
@@ -1056,6 +1110,13 @@ def main() -> int:
                 print(f"  FAILED: {str(e)[:1500]}")
                 rc = 1
             continue
+        if LP64 and k in lp64_base():   # hal, efsrv, efile: no registry entry (lp64link.BASE)
+            try:
+                rc |= sys.modules["lp64link"].build_base(sys.modules[__name__], k)
+            except (SystemExit, Exception) as e:
+                print(f"  FAILED: {str(e)[:1500]}")
+                rc = 1
+            continue
         if k not in C.COMPONENTS:
             print(f"=== {k}: not in emitter/components.py")
             rc = 1
@@ -1065,7 +1126,16 @@ def main() -> int:
         except (SystemExit, Exception) as e:
             print(f"  FAILED: {str(e)[:1500]}")
             rc = 1
+    if LP64 and not COMPILE_ONLY:       # what linked before a provider of its existed (x32: `phe component stale`)
+        import lp64link
+        me = sys.modules[__name__]
+        rc |= lp64link.relink(me, lambda k: lp64link.build_base(me, k) if k in lp64link.BASE else build(k))
     return rc
+
+
+def lp64_base():
+    import lp64link
+    return lp64link.BASE
 
 
 if __name__ == "__main__":
