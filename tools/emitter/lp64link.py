@@ -157,7 +157,19 @@ def _stub_object(B, work: str, names: list[str]) -> str:
     return o
 
 
-def _pack(B, key, comp, m, rom, elf, entry, exports, imports, uid2, uid3, work):
+def _records(out: str, stubs=(), waiting=()) -> None:
+    """The sidecars tools/stub_audit.py reads (as the x32 images'): <image>.meta (marks a component image) and
+    <image>.linkstubs (every name the image calls that no provider exports: each is a local stub that panics), and
+    <image>.stubs (the LIBRARYs not built when it was linked)."""
+    with open(out + ".meta", "w", newline="\n") as fh:
+        fh.write("p64=1")
+    with open(out + ".linkstubs", "w", newline="\n") as fh:
+        fh.write("".join(n + "\n" for n in sorted(set(stubs))))
+    with open(out + ".stubs", "w", newline="\n") as fh:
+        fh.write("\n".join(sorted(waiting)) + "\n")
+
+
+def _pack(B, key, comp, m, rom, elf, entry, exports, imports, uid2, uid3, work, stubs=()):
     kw = {}
     if m.is_exe:
         # the x32 rule: EPOCSTACKSIZE was sized for 32-bit frames; twice the declared size, a floor and a cap
@@ -170,6 +182,7 @@ def _pack(B, key, comp, m, rom, elf, entry, exports, imports, uid2, uid3, work):
     shutil.copyfile(elf, out + ".elf")
     with open(out + ".lp64.def", "w", newline="\n") as fh:
         fh.write("\n".join(exports) + "\n")
+    _records(out, stubs, WAITING.get(key, ()))
     print(f"  wrote {os.path.relpath(out, B.BUILD)} ({len(img)} B, {sum(1 for e in exports if e != '-')} exports, "
           f"imports from {len(imports)} DLLs)")
     return 0
@@ -202,7 +215,9 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
                 provided.setdefault(n, rom_p)
     elf = os.path.join(work, key + ".elf")
     gxx = _tool(B, "g++")
-    base = [gxx, *_ld_flags(B), f"-Wl,-e,{entry}", f"-Wl,-u,{entry}"] + (["-Wl,--gc-sections"] if m.is_exe else [])
+    # the soname is the image name: an importer's DT_NEEDED is then "euser.dll", not this build tree's path
+    base = [gxx, *_ld_flags(B), f"-Wl,-soname,{rom}", f"-Wl,-e,{entry}", f"-Wl,-u,{entry}"] + \
+        (["-Wl,--gc-sections"] if m.is_exe else [])
     grp = ["-Wl,--start-group", *archives, "-Wl,--end-group"] if archives else []
     inputs = [entry_o] + objs + rt_objs + grp + [e for _, e, _ in provs]
 
@@ -222,7 +237,7 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
     for rom_p, _elf, lst in provs:
         by_dll[rom_p] = P64.read_def(lst)
     imports = sorted(by_dll.items())
-    return _pack(B, key, comp, m, rom, elf, entry, exports, imports, uid2, uid3, work)
+    return _pack(B, key, comp, m, rom, elf, entry, exports, imports, uid2, uid3, work, und)
 
 
 def build_euser(B) -> int:
@@ -283,7 +298,8 @@ def build_euser(B) -> int:
         raise SystemExit("ar: " + r.stderr[-500:])
     elf = os.path.join(work, "euser.elf")
     lgcc = _run([_tool(B, "gcc")] + (["-m64"] if _x86(B) else []) + ["-print-libgcc-file-name"]).stdout.strip()
-    r = _run([_tool(B, "g++"), *_ld_flags(B), "-Wl,-e,_E32Dll", "-Wl,--whole-archive", lib, "-Wl,--no-whole-archive",
+    r = _run([_tool(B, "g++"), *_ld_flags(B), "-Wl,-soname,euser.dll", "-Wl,-e,_E32Dll",
+              "-Wl,--whole-archive", lib, "-Wl,--no-whole-archive",
               lgcc, "-o", elf])
     if r.returncode:
         print("\n".join(l for l in r.stderr.splitlines() if "warning" not in l)[-3000:])
@@ -301,6 +317,7 @@ def build_euser(B) -> int:
     shutil.copyfile(elf, out + ".elf")
     with open(out + ".lp64.def", "w", newline="\n") as fh:
         fh.write("\n".join(names) + "\n")
+    _records(out)
     print(f"  wrote {os.path.relpath(out, B.BUILD)} ({len(img)} B, {len(names) - len(extra)} euseru.def ordinals, "
           f"{len(extra)} additions)")
     return 0
@@ -342,6 +359,12 @@ def _hal_tables(B, work: str) -> list[str]:
         else:
             os.remove(dst + ".new")
         out.append(dst)
+    # <kernel/hal_int.h> (hal_main.cpp, userhal.cpp): the export step puts it in epoc32/include/kernel; linked here from
+    # the HAL's own inc/ so the HAL does not depend on that step
+    link = os.path.join(B.LP64_INC, "kernel", "hal_int.h")
+    if not os.path.lexists(link):
+        os.makedirs(os.path.dirname(link), exist_ok=True)
+        os.symlink(os.path.join(hal, "inc", "hal_int.h"), link)
     return out
 
 

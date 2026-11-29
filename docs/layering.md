@@ -55,12 +55,33 @@ again whatever linked before one of its providers existed (an import cycle such 
 components need euser built first (`phe component build -arch arm64 euser ...`).
 
 Core owns what the 64-bit build compiles in: the user runtime of each architecture (`os/toolchain/arm64`,
-`os/toolchain/x64`, the shared `os/toolchain/user64`, which also lists the sources of hal, efsrv and efile) and the
-LP64 type model with the kernel headers' and euser's LP64 fixes as whole-file shims (`os/toolchain/shims/lp64_eka`),
-which only the 64-bit builds put on their include path. Other Symbian sources' LP64 fixes are whole-file shims too
-(`os/toolchain/shims/lp64_src`, by their path below the Symbian source root): a 64-bit build compiles a directory that
-has shims from `<build>/lp64-view`, the source tree with the shims laid over it, so a shimmed header is found beside
-the sources that include it. Exported headers' shims are `os/toolchain/shims/lp64_inc`.
+`os/toolchain/x64`, the shared `os/toolchain/user64`, which also lists the sources of hal, efsrv and efile, and
+`lp64_helpers.h`, force-included after `e32def.h`) and the LP64 fixes, all as whole-file copies that only the 64-bit
+builds read:
+
+| copies in `os/toolchain/shims/` | of | view in `<build>/lp64-view-<arch>/` |
+|---|---|---|
+| `lp64_eka` | the kernel's `kernel/eka` (the type model `e32def.h`, the user-side headers, euser) | `eka` |
+| `lp64_src` | the rest of the Symbian source, by its path below the source root | `src` |
+| `lp64_inc` | the exported headers (`<build>/epoc32/include`) | `inc` |
+| `lp64_shims` | core's own 32-bit source shims (`os/toolchain/shims/<name>`) | `shims` |
+
+A directory that has copies is compiled from its view: the original directory with the copies laid over it, every
+other entry a link to the original. A copied source then includes the files beside it (quoted includes search the
+includer's own directory first), and an include directory with copied headers (`epoc32/include/libc`, say) is read
+through its view too.
+
+The 64-bit base set from a clean tree is the steps a core build runs (`.github/workflows/board-image.yml`), nothing
+more:
+
+```sh
+PHOREPOC_SYMBIAN=$PWD/core/symbian sh core/fetch.sh     # the pinned Symbian source (core/sources.lock)
+phe source export -a                                    # epoc32/include + the header case links
+phe component build -arch arm64 euser hal efsrv efile   # or -arch x64; arm64 needs aarch64-linux-gnu-g++
+```
+
+The whole set adds `phe source mbg -a`, `phe component resources -A` (twice, with `phe source casefix -a` between)
+and `phe component build -A -arch arm64`.
 
 Core's workflow builds and publishes `core-arm64` and `core-x64` beside `core-x32` and `core-arm` (`allow_failures`:
 while they are being brought up, a failed component or the ISA gate does not fail the job). arm64 builds in the

@@ -3,11 +3,11 @@
 
 """stub_audit -- every stub the images ship, and the ratchet that keeps new ones out.
 
-    python3 tools/stub_audit.py report [--arch x32|arm] [--rom ARGS]
-    python3 tools/stub_audit.py check  [--arch x32|arm] [--rom ARGS] [--core]   # CI: fails on a new stub (exit 1)
-    python3 tools/stub_audit.py allow  [--arch x32|arm] [--rom ARGS]     # prints the allowlist for what is there now
-    python3 tools/stub_audit.py dropped [--arch x32|arm]                 # the sources the registry leaves out of a build
-    python3 tools/stub_audit.py package [--arch x32|arm] REPO [SINCE]    # package.yml: the images this job built (newer than SINCE)
+    python3 tools/stub_audit.py report [--arch x32|arm|arm64|x64] [--rom ARGS]
+    python3 tools/stub_audit.py check  [--arch x32|arm|arm64|x64] [--rom ARGS] [--core]   # CI: fails on a new stub (exit 1)
+    python3 tools/stub_audit.py allow  [--arch x32|arm|arm64|x64] [--rom ARGS]     # prints the allowlist for what is there now
+    python3 tools/stub_audit.py dropped [--arch x32|arm|arm64|x64]                 # the sources the registry leaves out of a build
+    python3 tools/stub_audit.py package [--arch x32|arm|arm64|x64] REPO [SINCE]    # package.yml: the images this job built (newer than SINCE)
 
 No stub has a place in an image (docs/stub-audit.md). A "link stub" is a name an image calls that no provider exports:
 the emitter (build_mmp.py / build_mmp_x32.py) links it to `__unimpl_export`, which panics the caller. Every image the
@@ -45,6 +45,9 @@ STAND_IN = re.compile(r"(_null|null_|stub|dummy)", re.I)
 
 
 def img_dir(arch):
+    """x32: x32img; arm: arm/img; the 64-bit ones (arm64, x64): <arch>img (build_mmp_x32.py ARCHES)."""
+    if arch in ("arm64", "x64"):
+        return os.path.join(BUILD, arch + "img")
     return os.path.join(BUILD, "x32img") if arch == "x32" else os.path.join(BUILD, "arm", "img")
 
 
@@ -158,11 +161,12 @@ def registry_drops(arch):
     import components as C
     out = set()
     for key, comp in C.COMPONENTS.items():
-        if arch == "x32" and comp.get("x32_real"):
+        x86 = arch in ("x32", "arm64", "x64")     # the x32 driver's rules: the 64-bit builds share them
+        if x86 and comp.get("x32_real"):
             continue
         if comp.get("nosrc"):
             out.add((key, "*"))
-        for d in comp.get("drop", []) + (comp.get("x32_drop", []) if arch == "x32" else []):
+        for d in comp.get("drop", []) + (comp.get("x32_drop", []) if x86 else []):
             if not comp.get("nosrc"):
                 out.add((key, d.lower()))
     return out

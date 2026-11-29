@@ -219,72 +219,93 @@ if LP64:
     if os.path.isfile(os.path.join(RUNTIME, "cpu.h")):
         PRE = ["-include", os.path.join(PORT, "port_prelude.h"), "-include", os.path.join(RUNTIME, "cpu.h"),
                "-include", "e32def.h"]
+    # the helpers the LP64 source shims use (core os/toolchain/user64/lp64_helpers.h), after the type model
+    _helpers = os.path.join(OS_ROOT, "toolchain", "user64", "lp64_helpers.h")
+    if os.path.isfile(_helpers):
+        PRE = PRE + ["-include", _helpers]
     WORK_ROOT = os.path.join(BUILD, "mmp-" + A["out"])
     IMG = IMG_OUT = os.path.join(BUILD, A["out"] + "img")
 
 
 def lp64_source(src: str) -> str:
-    """A source with an LP64 whole-file shim compiles from the shim: kernel/eka ones in core os/toolchain/shims/lp64_eka;
-    a source in a directory that shims/lp64_src has copies for (by its path below the Symbian source root) compiles
-    from that directory's view (lp64_dir), where the shims replace the originals."""
+    """A source in a directory that has LP64 copies (shims/lp64_eka for kernel/eka, shims/lp64_src for the rest of the
+    Symbian source, shims/lp64_shims for core's own shims) compiles from that directory's view (lp64_dir), where the
+    copies replace the originals and the other files of the directory sit beside them."""
     if not LP64:
         return src
-    if src.startswith(EKA + os.sep):
-        alt = os.path.join(LP64_SHIMS, os.path.relpath(src, EKA))
-        if os.path.isfile(alt):
-            return alt
     d = lp64_dir(os.path.dirname(src))
     return os.path.join(d, os.path.basename(src)) if d != os.path.dirname(src) else src
 
 
-def _lp64_view() -> str:
-    """BUILD/lp64-view: the Symbian source root with the shims of shims/lp64_src laid over it. Each directory on the way
-    to a shim is a real directory whose other entries link to the originals, so a source compiled from there includes
-    the shimmed headers beside it (quoted includes search the includer's own directory first), and relative includes
-    (../inc/...) stay inside the view. Made once per build tree, from the shim tree."""
-    view = os.path.join(BUILD, "lp64-view")
+def _lp64_views():
+    """(original root, LP64 copies, view) per tree, the most specific first: kernel/eka (shims/lp64_eka), the Symbian
+    source (shims/lp64_src), the exported headers (shims/lp64_inc over <build>/epoc32/include: a component that puts
+    a subdirectory such as epoc32/include/libc on its include path sees that directory's shims too) and core's own
+    source shims, os/toolchain/shims (shims/lp64_shims: the 64-bit copies of a 32-bit shim)."""
+    shims = os.path.join(OS_ROOT, "toolchain", "shims")
+    v = os.path.join(BUILD, "lp64-view-" + A["out"])      # one per architecture: two arches may build at once
+    return [(EKA, LP64_SHIMS, os.path.join(v, "eka")),
+            (SYMBIAN, LP64_SRCS, os.path.join(v, "src")),
+            (os.path.join(BUILD, "epoc32", "include"), LP64_HDRS, os.path.join(v, "inc")),
+            (shims, os.path.join(shims, "lp64_shims"), os.path.join(v, "shims"))]
+
+
+def _lp64_view(orig_root: str, copies: str, view: str) -> str:
+    """<view>: <orig_root> with the LP64 copies of <copies> laid over it. Each directory on the way to a copy is a real
+    directory whose other entries link to the originals, so a source compiled from there includes the copied headers
+    beside it (quoted includes search the includer's own directory first), and relative includes (../inc/...) stay
+    inside the view. Made once per build tree, from the copies' tree."""
     stamp = os.path.join(view, ".shims")
-    have = sorted(os.path.relpath(os.path.join(r, f), LP64_SRCS) for r, _d, fs in os.walk(LP64_SRCS) for f in fs)
-    if os.path.isfile(stamp) and open(stamp).read() == "\n".join(have):
-        return view
-    if os.path.isdir(view):
-        shutil.rmtree(view)
+    have = sorted(os.path.relpath(os.path.join(r, f), copies) for r, _d, fs in os.walk(copies) for f in fs)
     dirs = {""}
     for f in have:
         d = os.path.dirname(f)
         while d:
             dirs.add(d)
             d = os.path.dirname(d)
+    # the view is made again when the copies change or an original directory on the way gains or loses an entry
+    # (headers the resource pass generates into epoc32/include, say)
+    sig = "\n".join(have + [f"{d or '.'}: {len(os.listdir(os.path.join(orig_root, d)))}" for d in sorted(dirs)
+                            if os.path.isdir(os.path.join(orig_root, d))])
+    if os.path.isfile(stamp) and open(stamp).read() == sig:
+        return view
+    if os.path.isdir(view):
+        shutil.rmtree(view)
     for d in sorted(dirs):
         os.makedirs(os.path.join(view, d), exist_ok=True)
-        orig = os.path.join(SYMBIAN, d)
+        orig = os.path.join(orig_root, d)
         names = set(os.listdir(orig)) if os.path.isdir(orig) else set()
-        names |= set(os.listdir(os.path.join(LP64_SRCS, d))) if os.path.isdir(os.path.join(LP64_SRCS, d)) else set()
+        names |= set(os.listdir(os.path.join(copies, d))) if os.path.isdir(os.path.join(copies, d)) else set()
         for n in sorted(names):
             r = os.path.join(d, n)
             if r in dirs:
                 continue
-            shim = os.path.join(LP64_SRCS, r)
+            shim = os.path.join(copies, r)
             os.symlink(shim if os.path.isfile(shim) else os.path.join(orig, n), os.path.join(view, r))
-    open(stamp, "w").write("\n".join(have))
+    open(stamp, "w").write(sig)
     return view
 
 
-_LP64_VIEW = None
+_LP64_MADE = set()
 
 
 def lp64_dir(d: str) -> str:
-    """A directory of the Symbian source as the 64-bit builds see it: its view (_lp64_view) when shims/lp64_src has
-    copies in it or below it, else itself. x32 builds: always itself."""
-    global _LP64_VIEW
-    if not LP64 or not d.startswith(SYMBIAN + os.sep):
+    """A directory as the 64-bit builds see it: its view (_lp64_view) when LP64 copies exist in it or below it, else
+    itself. x32 builds: always itself."""
+    if not LP64:
         return d
-    rel = os.path.relpath(d, SYMBIAN)
-    if not os.path.isdir(os.path.join(LP64_SRCS, rel)):
-        return d
-    if _LP64_VIEW is None:
-        _LP64_VIEW = _lp64_view()
-    return os.path.join(_LP64_VIEW, rel)
+    n = os.path.normpath(d) if d else d
+    for orig_root, copies, view in _lp64_views():
+        if n != orig_root and not n.startswith(orig_root + os.sep):
+            continue
+        rel = os.path.relpath(n, orig_root)
+        if not os.path.isdir(os.path.join(copies, rel)):
+            return d
+        if view not in _LP64_MADE:
+            _lp64_view(orig_root, copies, view)
+            _LP64_MADE.add(view)
+        return os.path.normpath(os.path.join(view, rel))
+    return d
 
 # name -> (rom name, def path, export-sidecar path)
 BUILTIN = {
@@ -536,7 +557,7 @@ def build(key: str) -> int:
     # STLport on its include path and no incs_first of its own gets them here (the gallery and alf widgets had neither)
     stl = not comp.get("incs_first") and any("stdapis/stlport" in p.replace("\\", "/").lower() for p in m.sysinc + m.userinc)
     first = [x for p in (comp.get("incs_first") or (C.STLPORT_X32 if stl else []))
-             for x in (f"-iquote{pathres(p)}", f"-I{pathres(p)}")]
+             for x in (f"-iquote{lp64_dir(pathres(p))}", f"-I{lp64_dir(pathres(p))}")]
     flags = (BASE_FLAGS + BASE_DEFS + [kind] + [f"-D{x}" for x in m.macros + comp.get("defs", []) + env_defs]
              + first + incs + BASE_INCS + user_sys
              # the variant .hrh BEFORE e32def.h (abld's order): it defines __LEAVE_EQUALS_THROW__,
@@ -557,6 +578,20 @@ def build(key: str) -> int:
         _dedup.append(flags[_i])
         _i += 1
     flags = _dedup
+    if LP64:                            # every include dir and force-included file through the LP64 views
+        _out = []
+        for _i, _f in enumerate(flags):
+            _prev = flags[_i - 1] if _i else ""
+            if _f.startswith("-I") and len(_f) > 2:
+                _f = "-I" + lp64_dir(_f[2:])
+            elif _f.startswith("-iquote") and len(_f) > 7:
+                _f = "-iquote" + lp64_dir(_f[7:])
+            elif _prev in ("-I", "-iquote"):
+                _f = lp64_dir(_f)
+            elif _prev == "-include":
+                _f = lp64_source(_f)
+            _out.append(_f)
+        flags = _out
     rt_flags = BASE_FLAGS + BASE_DEFS + [kind] + BASE_INCS + PRE
     # one needs a typeinfo slot in its vtable -> on for the mw/app layers + opt-in (`rtti`). The
     # runtime is the x32 libsupc++ () + toolchain/dll_rt/rtti_rt.cpp (its strcmp).
