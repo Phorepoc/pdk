@@ -230,9 +230,13 @@ if LP64:
 def lp64_source(src: str) -> str:
     """A source in a directory that has LP64 copies (shims/lp64_eka for kernel/eka, shims/lp64_src for the rest of the
     Symbian source, shims/lp64_shims for core's own shims) compiles from that directory's view (lp64_dir), where the
-    copies replace the originals and the other files of the directory sit beside them."""
+    copies replace the originals and the other files of the directory sit beside them. A registry source from the x86
+    runtime (os/toolchain/x32/x64user: xu_setjmp.cpp, the libc vfscanf wrapper) that the architecture's own runtime
+    dir has under the same name compiles from there (the AArch64 setjmp and va_list)."""
     if not LP64:
         return src
+    if os.path.dirname(src) == XU and os.path.isfile(os.path.join(RUNTIME, os.path.basename(src))):
+        return os.path.join(RUNTIME, os.path.basename(src))
     d = lp64_dir(os.path.dirname(src))
     return os.path.join(d, os.path.basename(src)) if d != os.path.dirname(src) else src
 
@@ -241,13 +245,81 @@ def _lp64_views():
     """(original root, LP64 copies, view) per tree, the most specific first: kernel/eka (shims/lp64_eka), the Symbian
     source (shims/lp64_src), the exported headers (shims/lp64_inc over <build>/epoc32/include: a component that puts
     a subdirectory such as epoc32/include/libc on its include path sees that directory's shims too) and core's own
-    source shims, os/toolchain/shims (shims/lp64_shims: the 64-bit copies of a 32-bit shim)."""
+    source shims, os/toolchain/shims (shims/lp64_shims: the 64-bit copies of a 32-bit shim). Also: the symbian-2010
+    tree's own kernelhwsrv copy, which some user-side code builds from (rpipe, ewsrv, eshell, the FAT file systems),
+    reads the same kernel/eka copies; and the export tree <build>/epoc32/tree (headers exported to a path outside
+    epoc32/include) takes the copies of the sources it was exported from (_lp64_tree_copies)."""
     shims = os.path.join(OS_ROOT, "toolchain", "shims")
     v = os.path.join(BUILD, "lp64-view-" + A["out"])      # one per architecture: two arches may build at once
+    eka2010 = os.path.join(SYMBIAN, "symbian-2010", "oss.FCL.sf.os.kernelhwsrv", "kernel", "eka")
     return [(EKA, LP64_SHIMS, os.path.join(v, "eka")),
+            (eka2010, LP64_SHIMS, os.path.join(v, "eka2010")),
             (SYMBIAN, LP64_SRCS, os.path.join(v, "src")),
             (os.path.join(BUILD, "epoc32", "include"), LP64_HDRS, os.path.join(v, "inc")),
+            (os.path.join(BUILD, "epoc32", "tree"), os.path.join(v, "tree-copies"), os.path.join(v, "tree")),
             (shims, os.path.join(shims, "lp64_shims"), os.path.join(v, "shims"))]
+
+
+def _lp64_tree_copies() -> None:
+    """<view>/tree-copies: for each file of <build>/epoc32/tree (a verbatim export) whose content is that of a Symbian
+    source with an LP64 copy (shims/lp64_src), a link to the copy at the same path. Made once per build."""
+    import hashlib
+    out = os.path.join(BUILD, "lp64-view-" + A["out"], "tree-copies")
+    tree = os.path.join(BUILD, "epoc32", "tree")
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    if not os.path.isdir(tree) or not os.path.isdir(LP64_SRCS):
+        return
+    def h(p):
+        with open(p, "rb") as fh:
+            return hashlib.sha1(fh.read()).hexdigest()
+    by_name = {}
+    for r, _d, fs in os.walk(LP64_SRCS):
+        for f in fs:
+            c = os.path.join(r, f)
+            orig = os.path.join(SYMBIAN, os.path.relpath(c, LP64_SRCS))
+            if os.path.isfile(orig):
+                by_name.setdefault(f.lower(), {})[h(orig)] = c
+    for r, _d, fs in os.walk(tree):
+        for f in fs:
+            cands = by_name.get(f.lower())
+            p = os.path.join(r, f)
+            if cands and not os.path.islink(p):
+                c = cands.get(h(p))
+                if c:
+                    dst = os.path.join(out, os.path.relpath(p, tree))
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    os.symlink(c, dst)
+
+
+_LP64_CASEFIX = []
+
+
+def lp64_casefix() -> str:
+    """<view>/casefix: casefix's links (a header under another spelling, or found outside the component's include
+    path) whose target has an LP64 copy, pointing at the copy. On the include path just before casefix."""
+    if _LP64_CASEFIX:
+        return _LP64_CASEFIX[0]
+    lp64_dir(BUILD)                         # (the tree copies first)
+    out = os.path.join(BUILD, "lp64-view-" + A["out"], "casefix")
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    views = _lp64_views()
+    for n in (os.listdir(CASEFIX) if os.path.isdir(CASEFIX) else []):
+        p = os.path.join(CASEFIX, n)
+        if not os.path.islink(p):
+            continue
+        t = os.path.normpath(os.path.join(CASEFIX, os.readlink(p)))
+        for orig_root, copies, _view in views:
+            if t.startswith(orig_root + os.sep):
+                c = os.path.join(copies, os.path.relpath(t, orig_root))
+                if os.path.isfile(c):
+                    os.symlink(c, os.path.join(out, n))
+                break
+    _LP64_CASEFIX.append(out)
+    return out
 
 
 def _lp64_view(orig_root: str, copies: str, view: str) -> str:
@@ -295,6 +367,9 @@ def lp64_dir(d: str) -> str:
     if not LP64:
         return d
     n = os.path.normpath(d) if d else d
+    if not _LP64_MADE:
+        _LP64_MADE.add("tree-copies")
+        _lp64_tree_copies()
     for orig_root, copies, view in _lp64_views():
         if n != orig_root and not n.startswith(orig_root + os.sep):
             continue
@@ -592,6 +667,8 @@ def build(key: str) -> int:
                 _f = lp64_dir(_f)
             elif _prev == "-include":
                 _f = lp64_source(_f)
+            if _f == CASEFIX and _prev == "-idirafter":     # the LP64 copies of casefix's targets come first
+                _out += [lp64_casefix(), "-idirafter"]
             _out.append(_f)
         flags = _out
     rt_flags = BASE_FLAGS + BASE_DEFS + [kind] + BASE_INCS + PRE
