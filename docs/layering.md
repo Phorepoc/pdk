@@ -61,7 +61,7 @@ builds read:
 
 | copies in `os/toolchain/shims/` | of | view in `<build>/lp64-view-<arch>/` |
 |---|---|---|
-| `lp64_eka` | the kernel's `kernel/eka` (the type model `e32def.h`, the user-side headers, euser) | `eka` |
+| `lp64_eka` | the kernel's `kernel/eka` (the type model `e32def.h`, the user-side headers, euser) | `eka`, and `eka2010` for the symbian-2010 tree's own kernelhwsrv copy |
 | `lp64_src` | the rest of the Symbian source, by its path below the source root | `src` |
 | `lp64_inc` | the exported headers (`<build>/epoc32/include`) | `inc` |
 | `lp64_shims` | core's own 32-bit source shims (`os/toolchain/shims/<name>`) | `shims` |
@@ -69,7 +69,10 @@ builds read:
 A directory that has copies is compiled from its view: the original directory with the copies laid over it, every
 other entry a link to the original. A copied source then includes the files beside it (quoted includes search the
 includer's own directory first), and an include directory with copied headers (`epoc32/include/libc`, say) is read
-through its view too.
+through its view too. Two more places lead to the copies: `<view>/casefix` holds the casefix links whose target has a
+copy (pointing at the copy, ahead of casefix), and `<view>/tree` lays over `<build>/epoc32/tree` (headers exported
+outside `epoc32/include`) the copy of the source each verbatim export came from. A registry source from
+`os/toolchain/x32/x64user` that the architecture's runtime dir also has is compiled from that dir (arm64's setjmp).
 
 The 64-bit base set from a clean tree is the steps a core build runs (`.github/workflows/board-image.yml`), nothing
 more:
