@@ -1200,9 +1200,13 @@ def main() -> int:
         keys = closure(keys[1:])
         print("closure: " + " ".join(keys))
     elif keys[0] == "--all":            # every registry component, providers first 
-        # (arm_only: ARM runtimes for SDK apps -- drtaeabi, scppnwdl, stdnew, libstdcppv5 -- which no x86 image imports)
+        # (arm_only: components only an ARM image carries -- the Photos and Alf widget stacks, the ARM SDK runtimes --
+        # none for x86; arm64 builds them, except arm32_only: the runtime of 32-bit ARM EABI SDK apps, drtaeabi,
+        # scppnwdl, stdnew, libstdcppv5, which no 64-bit image imports)
+        arm64 = LP64 and A["cpu"] != "-D__CPU_X86"
         keys = closure([k for k, c in C.COMPONENTS.items()
-                        if not c.get("arm_only") and not c.get("package_only") and (not c.get("needs") or has_layer(c["needs"]))])
+                        if not (c.get("arm_only") and not arm64) and not (arm64 and c.get("arm32_only"))
+                        and not c.get("package_only") and (not c.get("needs") or has_layer(c["needs"]))])
         print(f"all: {len(keys)} components")
         prune_gated(C.COMPONENTS, [IMG] + ([IMG_OUT] if S4 else []), keys)
         if LP64:                        # the 64-bit base first: euser, hal, efsrv, efile (lp64link.BASE_ORDER)
