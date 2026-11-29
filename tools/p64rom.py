@@ -1,0 +1,196 @@
+# Copyright The Phorepoc Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+"""p64rom -- the ROM file list of a 64-bit (LP64) image: the 32-bit ROM recipe's contents, packed for the 64-bit
+kernels' ROM builder (kernel-lp64 os/kernel/lp64/p64rom.inc, which does rombuild's job at boot: XIP relocation,
+import resolution, ROM headers, the directory tree).
+
+Input = the same arch-neutral args file the 32-bit ROM is made from (`make_phorepoc_rom.sh ARGS_ONLY=1` prints its
+path): `--xip Z=host[,...]`, `--data Z=host`, `--builtin-device Z=ldd:<id>|pdd:<id>`, one option and one value per
+line. Only the images differ: each `--xip` names a 32-bit image, and the 64-bit image of the same leaf name is taken
+from the `--images` directories (the 64-bit component build's output). Data files are used as listed.
+
+The pack FAILS (exit 1, every problem listed) instead of leaving files out:
+  * an `--xip` image with no 64-bit image in any `--images` directory;
+  * an import the ROM cannot satisfy: a DLL that is not in the ROM, or an ordinal past the DLL's export count;
+  * one ROM path listed with two different sources (the same file twice is kept once, as rombuild.py does);
+  * a ROM path of 96 bytes or more.
+
+Output format (PORF): "PORF", u32 count, count x {char path[96], u32 kind (0 file, 1 exe, 2 dll, 3 built-in
+device), u32 flags (1 = the secondary process), u32 offset, u32 size}, then the file data, each 8-aligned. A
+built-in device's data is its u32 id; the kernel's board hook supplies the factory.
+
+    p64rom.py <args file> <out.bin> --images DIR [--images DIR ...] [--builtin-device Z=ldd:<id> ...]
+              [--secondary-name efile.exe] [--list out.txt]
+"""
+import argparse
+import os
+import struct
+import sys
+
+UID1_EXE, UID1_DLL = 0x1000007A, 0x10000079
+KIND_FILE, KIND_EXE, KIND_DLL, KIND_DEVICE = 0, 1, 2, 3
+PATH_MAX = 96
+
+
+def read_args(path):
+    """(option, value) pairs of an args file: one option line, then its value line."""
+    lines = [l.rstrip("\r\n") for l in open(path, encoding="utf-8")]
+    out, i = [], 0
+    while i < len(lines):
+        opt = lines[i].strip()
+        if not opt:
+            i += 1
+            continue
+        if not opt.startswith("--"):
+            raise SystemExit("p64rom: %s:%d: expected an option, got %r" % (path, i + 1, opt))
+        if "=" in opt and opt.split("=", 1)[0] in ("--xip", "--data", "--builtin-device"):
+            o, v = opt.split("=", 1)
+            out.append((o, v))
+            i += 1
+            continue
+        if i + 1 >= len(lines):
+            raise SystemExit("p64rom: %s: %s has no value" % (path, opt))
+        out.append((opt, lines[i + 1].strip()))
+        i += 2
+    return out
+
+
+def p64_info(data):
+    """(exports, [(dll leaf, highest ordinal)]) of a P64 image, as the kernel's resolver reads them; None = not P64."""
+    if len(data) < 0x80 or data[0x10:0x14] != b"PH64":
+        return None
+    refs, off = struct.unpack_from("<I", data, 0x54)[0], struct.unpack_from("<I", data, 0x6C)[0]
+    exports = struct.unpack_from("<I", data, 0x5C)[0]
+    imps, p = [], off + 4
+    for _ in range(refs):
+        nl = struct.unpack_from("<I", data, p)[0]
+        name = data[p + 4:p + 4 + nl].decode("latin-1")
+        p += 4 + ((nl + 3) & ~3)
+        n = struct.unpack_from("<I", data, p)[0]
+        p += 4
+        ords = [struct.unpack_from("<I", data, p + 8 * k + 4)[0] for k in range(n)]
+        p += 8 * n
+        imps.append((name.lower(), max(ords) if ords else 0))
+    return exports, imps
+
+
+def leaf(zpath):
+    return zpath.replace("/", "\\").split("\\")[-1].lower()
+
+
+def collect(pairs, image_dirs, secondary):
+    """[(rom path, kind, flags, data)] in list order, or SystemExit with every problem."""
+    index = {}
+    for d in image_dirs:
+        for f in sorted(os.listdir(d)):
+            index.setdefault(f.lower(), os.path.join(d, f))
+    errors, ents, seen = [], [], {}
+    for opt, val in pairs:
+        if opt not in ("--xip", "--data", "--builtin-device"):
+            continue
+        if "=" not in val:
+            errors.append("%s %s: no '='" % (opt, val))
+            continue
+        rom, src = val.split("=", 1)
+        src = src.split(",", 1)[0] if opt == "--xip" else src
+        key = rom.replace("/", "\\").lower()
+        if len(rom.encode()) >= PATH_MAX:
+            errors.append("%s: ROM path of %d bytes (the limit is %d)" % (rom, len(rom.encode()), PATH_MAX - 1))
+            continue
+        if opt == "--builtin-device":
+            kind_s, _, num = src.partition(":")
+            if kind_s not in ("ldd", "pdd") or not num.isdigit():
+                errors.append("%s: built-in device %r is not ldd:<id> or pdd:<id>" % (rom, src))
+                continue
+            host, data, kind = "@" + src, struct.pack("<I", int(num)), KIND_DEVICE
+        elif opt == "--xip":
+            host = index.get(leaf(rom))
+            if host is None:
+                errors.append("%s: no 64-bit image %s in %s" % (rom, leaf(rom), ", ".join(image_dirs)))
+                continue
+            data = open(host, "rb").read()
+            if p64_info(data) is None:
+                errors.append("%s: %s is not a P64 image" % (rom, host))
+                continue
+            uid1 = struct.unpack_from("<I", data, 0)[0]
+            kind = KIND_EXE if uid1 == UID1_EXE else KIND_DLL
+        else:
+            host = src
+            if not os.path.isfile(host):
+                errors.append("%s: data file %s does not exist" % (rom, host))
+                continue
+            data, kind = open(host, "rb").read(), KIND_FILE
+        if key in seen:
+            if seen[key] != host:
+                errors.append("%s: listed twice with two sources (%s, %s)" % (rom, seen[key], host))
+            continue
+        seen[key] = host
+        flags = 1 if kind == KIND_EXE and leaf(rom) == secondary.lower() else 0
+        ents.append((rom, kind, flags, data))
+    if not errors:
+        errors = unresolved(ents)
+    if errors:
+        for e in errors:
+            print("p64rom: " + e, file=sys.stderr)
+        raise SystemExit("p64rom: %d problem(s), no ROM written" % len(errors))
+    if not any(f for _, _, f, _ in ents):
+        raise SystemExit("p64rom: no secondary process %s among the images" % secondary)
+    return ents
+
+
+def unresolved(ents):
+    exports = {leaf(rom): p64_info(data)[0] for rom, kind, _, data in ents if kind in (KIND_EXE, KIND_DLL)}
+    errors = []
+    for rom, kind, _, data in ents:
+        if kind not in (KIND_EXE, KIND_DLL):
+            continue
+        for dll, top in p64_info(data)[1]:
+            if dll not in exports:
+                errors.append("%s imports %s, which is not in the ROM" % (rom, dll))
+            elif top > exports[dll]:
+                errors.append("%s imports ordinal %d of %s, which exports %d" % (rom, top, dll, exports[dll]))
+    return errors
+
+
+def pack(ents):
+    hdr_len = 8 + len(ents) * (PATH_MAX + 16)
+    off = (hdr_len + 7) & ~7
+    body = bytearray(struct.pack("<4sI", b"PORF", len(ents)))
+    for rom, kind, flags, data in ents:
+        body += struct.pack("<%dsIIII" % PATH_MAX, rom.encode(), kind, flags, off, len(data))
+        off = (off + len(data) + 7) & ~7
+    body += b"\0" * (((hdr_len + 7) & ~7) - len(body))
+    for _, _, _, data in ents:
+        body += data + b"\0" * ((-len(data)) % 8)
+    return bytes(body)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="pack a 64-bit ROM file list (PORF) from the ROM recipe's args file")
+    ap.add_argument("args_file")
+    ap.add_argument("out")
+    ap.add_argument("--images", action="append", required=True, help="a directory of 64-bit (P64) images")
+    ap.add_argument("--builtin-device", action="append", default=[],
+                    help="a device linked into the kernel, 'Z-path=ldd:<id>|pdd:<id>' (as rombuild.py's option)")
+    ap.add_argument("--secondary-name", default="efile.exe")
+    ap.add_argument("--list", help="also write the packed list (kind, size, ROM path) here")
+    a = ap.parse_args(argv)
+    pairs = read_args(a.args_file) + [("--builtin-device", v) for v in a.builtin_device]
+    ents = collect(pairs, a.images, a.secondary_name)
+    blob = pack(ents)
+    with open(a.out, "wb") as f:
+        f.write(blob)
+    names = ("file", "exe", "dll", "dev")
+    lines = ["%-4s %9d %s%s" % (names[k], len(d), r, " (secondary)" if fl else "") for r, k, fl, d in ents]
+    if a.list:
+        with open(a.list, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(lines) + "\n")
+    print("p64rom: %d entries (%d images, %d files, %d built-in devices), %d bytes -> %s" % (
+        len(ents), sum(1 for e in ents if e[1] in (KIND_EXE, KIND_DLL)), sum(1 for e in ents if e[1] == KIND_FILE),
+        sum(1 for e in ents if e[1] == KIND_DEVICE), len(blob), a.out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
