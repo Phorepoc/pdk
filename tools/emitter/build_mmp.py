@@ -1057,8 +1057,11 @@ def main() -> int:
     # of the same ROM name) would build here as link stubs and overwrite its twin's image
     # `package_only`: a package's own build of an image component (its SIS twin under the same ROM name, e.g. phebrowser_arm), built
     # only when named (package.yml), so it never replaces the image's build
+    # --rsc --all also compiles the resources of a component whose layer this build lacks (needs=): their .rsg headers are
+    # compile inputs of components every build has (WebKit.rsg -> memman, WidgetUI.rsg -> widgetinstallerui). No ROM lists
+    # a gated component's files (x32_rom_args.py, gui_rom_args.py), so only the headers are used.
     keys = ([k for k, c in C.COMPONENTS.items() if not (c.get("x32_archives") and not c.get("arm_archives"))
-             and not c.get("package_only") and (not c.get("needs") or has_layer(c["needs"]))]
+             and not c.get("package_only") and (rsc_only or not c.get("needs") or has_layer(c["needs"]))]
             if args == ["--all"] else args)
     if args == ["--all"] and not rsc_only:
         prune_gated(C.COMPONENTS, [IMG_DIR], keys)
