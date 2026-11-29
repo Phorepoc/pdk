@@ -210,7 +210,11 @@ if LP64:
     if not os.path.lexists(_eka_link):
         os.makedirs(os.path.dirname(_eka_link), exist_ok=True)
         os.symlink(LP64_SHIMS, _eka_link)
-    BASE_INCS = (["-I", _overlay, "-I", LP64_INC] + (["-I", XU] if x86 else []) + ["-I", RUNTIME,
+    # exported headers' LP64 shims (lp64_inc, flat like epoc32/include) come before the mmps' system include dirs;
+    # other sources' LP64 shims (lp64_src, by their path in the Symbian source) replace them in the source list
+    LP64_HDRS = os.path.join(OS_ROOT, "toolchain", "shims", "lp64_inc")
+    LP64_SRCS = os.path.join(OS_ROOT, "toolchain", "shims", "lp64_src")
+    BASE_INCS = (["-I", _overlay, "-I", LP64_INC, "-I", LP64_HDRS] + (["-I", XU] if x86 else []) + ["-I", RUNTIME,
                  "-I", os.path.join(LP64_SHIMS, "include"), "-I", os.path.join(LP64_SHIMS, "generated")] + BASE_INCS[4:])
     if os.path.isfile(os.path.join(RUNTIME, "cpu.h")):
         PRE = ["-include", os.path.join(PORT, "port_prelude.h"), "-include", os.path.join(RUNTIME, "cpu.h"),
@@ -220,11 +224,15 @@ if LP64:
 
 
 def lp64_source(src: str) -> str:
-    """A kernel/eka source with an LP64 whole-file shim (core os/toolchain/shims/lp64_eka) compiles from the shim."""
-    if LP64 and src.startswith(EKA + os.sep):
-        alt = os.path.join(LP64_SHIMS, os.path.relpath(src, EKA))
-        if os.path.isfile(alt):
-            return alt
+    """A source with an LP64 whole-file shim compiles from the shim: kernel/eka ones in core os/toolchain/shims/lp64_eka,
+    any other in shims/lp64_src (its path below the Symbian source root)."""
+    if not LP64:
+        return src
+    for root, shims in ((EKA, LP64_SHIMS), (SYMBIAN, LP64_SRCS)):
+        if src.startswith(root + os.sep):
+            alt = os.path.join(shims, os.path.relpath(src, root))
+            if os.path.isfile(alt):
+                return alt
     return src
 
 # name -> (rom name, def path, export-sidecar path)
