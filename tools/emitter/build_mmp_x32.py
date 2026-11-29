@@ -679,7 +679,9 @@ def build(key: str) -> int:
     # ehdll: a DLL whose own code throws / catches (component option eh=True): compiled with exceptions, linked with
     # x32_dll_eh.ld (keeps .eh_frame + the LSDAs), and its frames are registered with pheeh.dll (the process's one unwinder)
     # when it attaches. Needs typeinfo that carries the real vptr, so rtti is forced on.
-    ehdll = bool(comp.get("eh")) and not m.is_exe
+    # (arm64: cxx_eh -- the 32-bit ARM build's option for a DLL whose own code throws and catches, the Alf widgets
+    # and Photos -- takes this same path; x86 keeps eh= only)
+    ehdll = bool(comp.get("eh") or (LP64 and A["cpu"] != "-D__CPU_X86" and comp.get("cxx_eh"))) and not m.is_exe
     rtti = comp.get("rtti", MMP.variant_for(m.path) == MMP.S60_VARIANT_HRH) or ehdll
     if ehdll:
         flags = [f for f in flags if f != "-fno-exceptions"] + ["-fexceptions"]
