@@ -214,8 +214,10 @@ if LP64:
     # other sources' LP64 shims (lp64_src, by their path in the Symbian source) replace them in the source list
     LP64_HDRS = os.path.join(OS_ROOT, "toolchain", "shims", "lp64_inc")
     LP64_SRCS = os.path.join(OS_ROOT, "toolchain", "shims", "lp64_src")
-    BASE_INCS = (["-I", _overlay, "-I", LP64_INC, "-I", LP64_HDRS] + (["-I", XU] if x86 else []) + ["-I", RUNTIME,
-                 "-I", os.path.join(LP64_SHIMS, "include"), "-I", os.path.join(LP64_SHIMS, "generated")] + BASE_INCS[4:])
+    # the architecture's runtime before the shared x86 user runtime: a header of the same name there is the
+    # architecture's own (x64's u32exec.h, the LP64 exec stubs: full 64-bit argument registers)
+    BASE_INCS = (["-I", _overlay, "-I", LP64_INC, "-I", LP64_HDRS, "-I", RUNTIME] + (["-I", XU] if x86 else []) +
+                 ["-I", os.path.join(LP64_SHIMS, "include"), "-I", os.path.join(LP64_SHIMS, "generated")] + BASE_INCS[4:])
     if os.path.isfile(os.path.join(RUNTIME, "cpu.h")):
         PRE = ["-include", os.path.join(PORT, "port_prelude.h"), "-include", os.path.join(RUNTIME, "cpu.h"),
                "-include", "e32def.h"]
