@@ -12,6 +12,7 @@ the include path, where it would have been found anyway. The shim goes on -I ahe
 from __future__ import annotations
 
 import os
+import threading
 
 _CASEFIX_NAMES: dict = {}
 _SHIMS: dict = {}
@@ -33,31 +34,51 @@ def include_dirs(flags: list[str], base: str) -> list[str]:
     return out
 
 
-def make(src_dir: str, dirs: list[str], shim: str, casefix: str, epoc: str) -> bool:
-    """Fill shim for one include-path configuration (cached per shim). True if the shim has any link."""
+def make(src_dir: str, dirs: list[str], shim: str, casefix: str, epoc) -> bool:
+    """Fill shim for one include-path configuration (cached per shim). True if the shim has any link. epoc: the
+    exported-header tree (a path, or a tuple of them), whose names casefix covers."""
     if shim in _SHIMS:
         return _SHIMS[shim]
-    if not _CASEFIX_NAMES and os.path.isdir(casefix):
-        for n in os.listdir(casefix):
-            _CASEFIX_NAMES.setdefault(n.lower(), []).append(n)
-    path = [os.path.normpath(d) for d in [src_dir, *dirs]]
-    own = [d for d in path if not d.startswith((epoc, casefix)) and os.path.isdir(d)]
-    made = False
-    for d in own:
-        for name in sorted(os.listdir(d), key=str.lower):
-            for other in _CASEFIX_NAMES.get(name.lower(), ()):
-                if other == name or os.path.lexists(os.path.join(shim, other)):
-                    continue
-                if any(os.path.exists(os.path.join(p, other)) for p in path):
-                    continue
-                os.makedirs(shim, exist_ok=True)
-                try:
-                    os.symlink(os.path.join(d, name), os.path.join(shim, other))
-                except FileExistsError:         # (another TU of the same component, in parallel)
-                    pass
-                made = True
-    _SHIMS[shim] = made or os.path.isdir(shim)
-    return _SHIMS[shim]
+    with _LOCK:             # the TUs of one component ask in parallel: the first fills the shim, the others wait
+        if shim in _SHIMS:
+            return _SHIMS[shim]
+        if not _CASEFIX_NAMES and os.path.isdir(casefix):
+            for n in os.listdir(casefix):
+                _CASEFIX_NAMES.setdefault(n.lower(), []).append(n)
+        path = [os.path.normpath(d) for d in [src_dir, *dirs]]
+        skip = (*((epoc,) if isinstance(epoc, str) else epoc), casefix)
+        own = [d for d in path if not d.startswith(skip) and os.path.isdir(d)]
+        made = False
+        for d in own:
+            for name in sorted(_names(d), key=str.lower):
+                for other in _CASEFIX_NAMES.get(name.lower(), ()):
+                    if other == name or os.path.lexists(os.path.join(shim, other)):
+                        continue
+                    if any(other in _names(p) and os.path.exists(os.path.join(p, other)) for p in path):
+                        continue
+                    os.makedirs(shim, exist_ok=True)
+                    try:
+                        os.symlink(os.path.join(d, name), os.path.join(shim, other))
+                    except FileExistsError:
+                        pass
+                    made = True
+        _SHIMS[shim] = made or os.path.isdir(shim)
+        return _SHIMS[shim]
+
+
+_LOCK = threading.Lock()
+_NAMES: dict = {}
+
+
+def _names(d: str) -> frozenset:
+    """The entries of a directory on the include path, listed once per build (sources and headers do not change
+    during one)."""
+    if d not in _NAMES:
+        try:
+            _NAMES[d] = frozenset(os.listdir(d))
+        except OSError:
+            _NAMES[d] = frozenset()
+    return _NAMES[d]
 
 
 _LISTING: dict = {}

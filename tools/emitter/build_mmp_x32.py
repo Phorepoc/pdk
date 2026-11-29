@@ -428,8 +428,10 @@ CASESHIM = "/tmp/caseshim"                      # container-local: symlinks do n
 
 def local_case_shim(src: str, flags: list[str], shim: str) -> bool:
     """The component's own headers under casefix's other spellings (case_shim.py)."""
-    return CS.make(os.path.dirname(os.path.join(BUILD, src)), CS.include_dirs(flags, BUILD), shim, CASEFIX,
-                   os.path.join(BUILD, "epoc32"))
+    epoc = (os.path.join(BUILD, "epoc32"),)
+    if LP64:        # the view of epoc32/include is epoc32 too (case_shim leaves the exported headers to casefix)
+        epoc += (os.path.join(BUILD, "lp64-view-" + A["out"], "inc"),)
+    return CS.make(os.path.dirname(os.path.join(BUILD, src)), CS.include_dirs(flags, BUILD), shim, CASEFIX, epoc)
 
 
 def case_shim(stderr: str, src: str, flags: list[str], shim: str) -> bool:
