@@ -533,9 +533,8 @@ func TestLinkDownAndUpFromHeartbeat(t *testing.T) {
 	e.rig.mute = true
 	e.rig.mu.Unlock()
 	waitFor(t, "link down", func() bool { return e.s.Health().State == "disconnected" })
-	if len(e.events("link.disconnected")) == 0 {
-		t.Fatal("no link.disconnected event")
-	}
+	// the state flips before the event is stored: poll for it, a slow runner shows the gap
+	waitFor(t, "link.disconnected event", func() bool { return len(e.events("link.disconnected")) > 0 })
 	if h := e.s.Health(); h.LastByteAge < 1 {
 		t.Fatalf("the age of the last log must show: %+v", h)
 	}
