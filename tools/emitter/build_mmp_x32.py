@@ -1,7 +1,8 @@
 # Copyright The Phorepoc Authors
 # SPDX-License-Identifier: AGPL-3.0-only
 
-"""build_mmp_x32 -- build a registered component from its REAL 2010 .mmp for the amd64 / x32 port.
+"""build_mmp_x32 -- build a registered component from its REAL 2010 .mmp for the amd64 / x32 port, and (--arch
+arm64 | x64, the ARCHES table below) for the 64-bit (LP64) ports: the same compile, a 64-bit back end (lp64link.py).
 
 The x32 sibling of build_mmp.py (the ARM builder). Same registry (components.py), same .mmp parser
 (mmp.py -- parsed with the SAME platform macros as the ARM build, so an mmp selects exactly the sources
@@ -30,6 +31,7 @@ then from the plain images).
     python3 tools/emitter/build_mmp_x32.py <key> [<key> ...]
     python3 tools/emitter/build_mmp_x32.py --closure <key>     # + every registry dependency, providers first
     python3 tools/emitter/build_mmp_x32.py --all | --list-closure <key> | --list-closure-roms <key>
+    python3 tools/emitter/build_mmp_x32.py --arch arm64 euser <key> ...  # 64-bit: euser first (its own recipe)
 """
 from __future__ import annotations
 
@@ -158,6 +160,73 @@ BASE_INCS = ["-I", os.path.join(OS_ROOT, "toolchain", "overlay"), "-I", XU, "-I"
              "-I", os.path.join(OS_ROOT, "toolchain", "generated"), "-I", PORT] + CASEFIX_FLAGS
 PRE = ["-include", os.path.join(PORT, "port_prelude.h"), "-include", "e32def.h"]
 
+
+def _arch_arg() -> str:
+    """--arch <name> anywhere on the command line (default x32), taken out of sys.argv."""
+    if "--arch" in sys.argv:
+        i = sys.argv.index("--arch")
+        a = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
+        return a
+    return "x32"
+
+
+# The architectures this driver builds for. Registry, .mmp parsing, sources, defines and the code-generation rules
+# above are the same for all of them; an entry names only what the CPU and the ABI force: the compiler, the machine
+# options, the CPU macro, the user runtime (core os/toolchain/<runtime>) and the output directories. x32 links to an
+# E32Image (the code below); the 64-bit (LP64) ones link -shared and pack a 64-bit image (lp64link.py, p64image.py).
+ARMV8A = ["-mcpu=cortex-a53", "-mno-outline-atomics"]     # arm64's ISA level: ARMv8.0-A (no LSE atomics), here only
+ARCHES = {
+    "x32": dict(prefix="", machine=["-mx32"], cpu="-D__CPU_X86", lp64=False, out="x32"),
+    "x64": dict(prefix="", machine=["-m64", "-mno-red-zone", "-mcmodel=large"], cpu="-D__CPU_X86", lp64=True,
+                out="x64", runtime="x64"),
+    "arm64": dict(prefix="aarch64-linux-gnu-", machine=ARMV8A + ["-mcmodel=large"], cpu="-D__CPU_ARM64", lp64=True,
+                  out="arm64", runtime="arm64"),
+}
+ARCH = _arch_arg()
+if ARCH not in ARCHES:
+    raise SystemExit(f"--arch {ARCH}: one of {', '.join(ARCHES)}")
+A = ARCHES[ARCH]
+CC = A["prefix"] + "gcc"
+LP64 = A["lp64"]
+if LP64:
+    # the LP64 type model (e32def.h) and the user-side kernel headers' and euser sources' LP64 fixes, as whole-file
+    # shims (core os/toolchain/shims/lp64_eka, the kernel/eka layout): their include dir goes in front of the kernel's
+    LP64_SHIMS = os.path.join(OS_ROOT, "toolchain", "shims", "lp64_eka")
+    RUNTIME = os.path.join(OS_ROOT, "toolchain", A["runtime"])
+    x86 = A["cpu"] == "-D__CPU_X86"
+    BASE_FLAGS = [x for f in BASE_FLAGS for x in (A["machine"] if f == "-mx32" else [f])
+                  if x86 or x not in ("-masm=intel", "-fcf-protection=none")]
+    # no __cxa_atexit / guard runtime on Symbian; the hand-written exec stubs return through asm (no IPA guesses)
+    BASE_FLAGS += ["-fno-use-cxa-atexit", "-fno-ipa-pure-const", "-fomit-frame-pointer"]
+    BASE_DEFS = [A["cpu"] if d == "-D__CPU_X86" else d for d in BASE_DEFS]
+    _overlay = os.path.join(OS_ROOT, "toolchain", "overlay")
+    # (x32's order: the overlay, the x86 user runtime, then the kernel's: BASE_INCS[4:]) -- the shims after the overlay,
+    # which #include_next's its e32cmn.h
+    # a source the runtime includes as <kernelhwsrv/kernel/eka/...> (x64user's xu_mem.cpp): its shim first, through a
+    # link in the build tree
+    LP64_INC = os.path.join(BUILD, "lp64-inc")
+    _eka_link = os.path.join(LP64_INC, "kernelhwsrv", "kernel", "eka")
+    if not os.path.lexists(_eka_link):
+        os.makedirs(os.path.dirname(_eka_link), exist_ok=True)
+        os.symlink(LP64_SHIMS, _eka_link)
+    BASE_INCS = (["-I", _overlay, "-I", LP64_INC] + (["-I", XU] if x86 else []) + ["-I", RUNTIME,
+                 "-I", os.path.join(LP64_SHIMS, "include"), "-I", os.path.join(LP64_SHIMS, "generated")] + BASE_INCS[4:])
+    if os.path.isfile(os.path.join(RUNTIME, "cpu.h")):
+        PRE = ["-include", os.path.join(PORT, "port_prelude.h"), "-include", os.path.join(RUNTIME, "cpu.h"),
+               "-include", "e32def.h"]
+    WORK_ROOT = os.path.join(BUILD, "mmp-" + A["out"])
+    IMG = IMG_OUT = os.path.join(BUILD, A["out"] + "img")
+
+
+def lp64_source(src: str) -> str:
+    """A kernel/eka source with an LP64 whole-file shim (core os/toolchain/shims/lp64_eka) compiles from the shim."""
+    if LP64 and src.startswith(EKA + os.sep):
+        alt = os.path.join(LP64_SHIMS, os.path.relpath(src, EKA))
+        if os.path.isfile(alt):
+            return alt
+    return src
+
 # name -> (rom name, def path, export-sidecar path)
 BUILTIN = {
     "euser": ("euser.dll", os.path.join(EKA, "eabi", "euseru.def"),
@@ -243,9 +312,9 @@ def return_census(src: str, flags: list[str]) -> None:
 def compile_one(src: str, obj: str, flags: list[str]) -> tuple[str, int, str]:
     if RETURN_CENSUS:
         return_census(src, flags)
-    cmd = ["gcc", *flags, "-c", src, "-o", obj, "-MMD", "-MF", obj + ".d"]
+    cmd = [CC, *flags, "-c", src, "-o", obj, "-MMD", "-MF", obj + ".d"]
     # up to date = the same compiler, command and file contents as when the object was made (objcache.py)
-    key = OC.make_key("gcc", ["gcc", *flags, "-c", src])
+    key = OC.make_key(CC, [CC, *flags, "-c", src])
     why = OC.check(obj, key)
     OC.count(why)
     if not why:
@@ -467,6 +536,7 @@ def build(key: str) -> int:
                 return 1
         srcs.append(stem + ".cpp")
         flags = flags + [f"-I{gen}"]
+    srcs = [lp64_source(s) for s in srcs]
     arm_only = [s for s in srcs if s.lower().endswith(".cia")]
     if arm_only:
         print("  ! ARM naked-asm sources need an x32 replacement (x32_drop/x32_extra): "
@@ -490,6 +560,9 @@ def build(key: str) -> int:
                (os.path.join(EKA, "euser", "epoc", "up_dll_file.cpp"), [])]
     if rtti:
         rt += [(os.path.join(OS_ROOT, "toolchain", "dll_rt", "rtti_rt.cpp"), [])]
+    if LP64:                            # the 64-bit runtime objects instead (lp64link.runtime)
+        import lp64link
+        entry_src, rt = lp64link.runtime(sys.modules[__name__], m, comp)
 
     jobs, objs = [], []
     for i, s in enumerate(srcs):
@@ -591,6 +664,11 @@ def build(key: str) -> int:
             print(f"  LINK FAIL x32_archives: {os.path.relpath(a, BUILD)} not built")
             return 1
         archives.append(a)
+
+    if LP64:                            # the 64-bit back end: link -shared against the providers' ELFs, a 64-bit image
+        import lp64link
+        return lp64link.link(sys.modules[__name__], key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags,
+                             ehdll)
 
     # --- exports ------------------------------------------------------------------------------
     defp = (MMP.nocase(os.path.join(MMP.BASE, comp["def"])) or os.path.join(MMP.BASE, comp["def"])) if "def" in comp else m.def_path()
@@ -962,6 +1040,14 @@ def main() -> int:
     keys = shard(keys)
     rc = 0
     for k in keys:
+        if LP64 and k == "euser":       # euser has its own recipe (the runtime's euser.tus), as on x32
+            import lp64link
+            try:
+                rc |= lp64link.build_euser(sys.modules[__name__])
+            except (SystemExit, Exception) as e:
+                print(f"  FAILED: {str(e)[:1500]}")
+                rc = 1
+            continue
         if k not in C.COMPONENTS:
             print(f"=== {k}: not in emitter/components.py")
             rc = 1

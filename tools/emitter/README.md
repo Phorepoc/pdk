@@ -1,6 +1,8 @@
 # pdk/tools/emitter
 
-The x32 / ARM image emitter: ELF to E32Image (`e32image.py`, `build_mmp_x32.py`, `elf.py` ...).
+The x32 / ARM image emitter: ELF to E32Image (`e32image.py`, `build_mmp_x32.py`, `elf.py` ...), and the 64-bit
+(arm64 / x64) one: `build_mmp_x32.py --arch arm64|x64` with its back end `lp64link.py`, the image packer `p64image.py`
+and the export-list freezer `lp64_def.py`.
 
 ## x32 import table: the PC-relative flag
 
