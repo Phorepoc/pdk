@@ -9,7 +9,7 @@ name: board-finish
 description: Link, publish the layer or make the release files, boot test
 inputs:
   arch:
-    description: the architecture built for (x32, arm)
+    description: the architecture built for (x32, arm, arm64, x64)
     required: true
   board:
     description: the board's name (empty for a core build)
@@ -53,6 +53,10 @@ inputs:
     description: "write image-manifest.txt (tools/ci/image_manifest.py) from the finished build tree and upload it"
     required: false
     default: "false"
+  allow_failures:
+    description: "an architecture being brought up: failed components and the ISA gate are reported, not fatal"
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -86,13 +90,23 @@ runs:
     # on past one, and the image then shipped the core layer's copy without a word (a 2.6 KB stub instead of the real DLL)
     - name: Failed components are fatal
       shell: bash
+      continue-on-error: ${{ inputs.allow_failures == 'true' }}
       run: bash pdk/tools/ci/component_failures.sh component-build.log "$(cat component-build.status 2>/dev/null || echo 0)"
+
+    # arm64 targets ARMv8.0-A (a Cortex-A53 runs it): no image may carry a newer instruction (tools/ci/check_armv80.sh;
+    # its objdump is the AArch64 one of the toolchain image)
+    - name: ARMv8.0 gate (arm64)
+      if: inputs.arch == 'arm64'
+      shell: bash
+      continue-on-error: ${{ inputs.allow_failures == 'true' }}
+      run: docker run --rm -v "$PWD:/w" -w /w "$PHOREPOC_IMAGE" sh pdk/tools/ci/check_armv80.sh build/arm64img
 
     # The stub ratchet (tools/stub_audit.py, docs/stub-audit.md): no new link stub in any image. A core build checks the
     # components alone (--core: the boards' own images are not there to find); a board checks everything it ships,
-    # after its image recipe has built the core libraries and the kernel-side images
+    # after its image recipe has built the core libraries and the kernel-side images. (The 64-bit back end writes no
+    # stub records yet: x32 and arm only.)
     - name: Stub audit (core build)
-      if: inputs.core_arch != ''
+      if: inputs.core_arch != '' && (inputs.arch == 'x32' || inputs.arch == 'arm')
       shell: bash
       run: python3 pdk/tools/stub_audit.py check --arch "$PHOREPOC_ARCH" --core
 

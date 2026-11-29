@@ -49,9 +49,13 @@ on:
   workflow_call:
     inputs:
       arch:
-        description: "Build core alone for this architecture (x32, arm); empty = the caller is a board repository"
+        description: "Build core alone for this architecture (x32, arm, or the 64-bit arm64 and x64); empty = the caller is a board repository"
         type: string
         default: ""
+      allow_failures:
+        description: "An architecture being brought up (core's arm64 and x64 builds): failed components and the ISA gate are reported, not fatal, and the layer is published all the same"
+        type: boolean
+        default: false
       release:
         description: "Attach the release files to the caller's release for this tag"
         type: boolean
@@ -94,7 +98,9 @@ on:
         default: false
 
 env:
-  PHOREPOC_IMAGE: ghcr.io/phorepoc/base:latest
+  # the toolchain image: base for x32, arm and x64 (gcc -m64); arm64's AArch64 compiler (g++-aarch64-linux-gnu) is in
+  # the toolchain repository's arm image, built on base, so arm64 builds with that one
+  PHOREPOC_IMAGE: ${{ inputs.arch == 'arm64' && 'ghcr.io/phorepoc/arm:latest' || 'ghcr.io/phorepoc/base:latest' }}
   SHARDS: 4
   OBJCACHE_EXPLAIN: ${{ inputs.explain && '1' || '' }}
   # the run image that hands the tree from job to job: one package per calling repository (a package belongs to
@@ -220,6 +226,7 @@ jobs:
           build_env: ${{ inputs.build_env }}
           board_layer: ${{ inputs.board_layer }}
           manifest: ${{ inputs.manifest }}
+          allow_failures: ${{ inputs.allow_failures }}
 
   compile:
     needs: prepare
@@ -305,3 +312,4 @@ jobs:
           build_env: ${{ inputs.build_env }}
           board_layer: ${{ inputs.board_layer }}
           manifest: ${{ inputs.manifest }}
+          allow_failures: ${{ inputs.allow_failures }}

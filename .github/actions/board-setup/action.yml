@@ -13,7 +13,7 @@ name: board-setup
 description: Check out and prepare a Phorepoc build
 inputs:
   arch:
-    description: build core alone for this architecture (x32, arm); empty = the caller is a board repository
+    description: build core alone for this architecture (x32, arm, arm64, x64); empty = the caller is a board repository
     required: false
     default: ""
   repos:

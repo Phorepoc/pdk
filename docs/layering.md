@@ -49,12 +49,24 @@ the 64-bit (LP64) ports: AArch64 at ARMv8.0-A, and x86-64. `tools/emitter/build_
 arm64 and x64; its arch table (`ARCHES`) names what the CPU and the ABI force: the compiler, the machine options, the
 CPU macro, the user runtime and the output directory (`<build>/arm64img`, `<build>/x64img`). The 64-bit images are
 linked `-shared` and packed by `tools/emitter/p64image.py`; their export lists keep the 32-bit `.def` ordinals
-(`tools/emitter/lp64_def.py`). euser is built by name first (`phe component build -arch arm64 euser ...`).
+(`tools/emitter/lp64_def.py`). A bulk build (`-A`) makes euser, hal, efsrv and efile first (they have no registry
+entry; `tools/emitter/lp64link.py` builds them from core's lists), then the registry in provider order, then links
+again whatever linked before one of its providers existed (an import cycle such as fntstr and fbscli). Named
+components need euser built first (`phe component build -arch arm64 euser ...`).
 
 Core owns what the 64-bit build compiles in: the user runtime of each architecture (`os/toolchain/arm64`,
-`os/toolchain/x64`, the shared `os/toolchain/user64`) and the LP64 type model with the kernel headers' and euser's
-LP64 fixes as whole-file shims (`os/toolchain/shims/lp64_eka`), which only the 64-bit builds put on their include
-path. A board's `ARCH` is still x32 or arm: 64-bit boards, kernels and ROMs are later steps.
+`os/toolchain/x64`, the shared `os/toolchain/user64`, which also lists the sources of hal, efsrv and efile) and the
+LP64 type model with the kernel headers' and euser's LP64 fixes as whole-file shims (`os/toolchain/shims/lp64_eka`),
+which only the 64-bit builds put on their include path. Other Symbian sources' LP64 fixes are whole-file shims too
+(`os/toolchain/shims/lp64_src`, by their path below the Symbian source root): a 64-bit build compiles a directory that
+has shims from `<build>/lp64-view`, the source tree with the shims laid over it, so a shimmed header is found beside
+the sources that include it. Exported headers' shims are `os/toolchain/shims/lp64_inc`.
+
+Core's workflow builds and publishes `core-arm64` and `core-x64` beside `core-x32` and `core-arm` (`allow_failures`:
+while they are being brought up, a failed component or the ISA gate does not fail the job). arm64 builds in the
+toolchain's arm image (it adds `g++-aarch64-linux-gnu` to base); its ISA gate is `tools/ci/check_armv80.sh` (no
+instruction newer than ARMv8.0-A in any image). A board's `ARCH` is still x32 or arm: 64-bit boards, kernels and ROMs
+are later steps.
 
 `phe` finds boards by looking for a `board.conf` in each checkout next to core, so a new board needs no change
 anywhere else. `board.lock`, next to it, pins the commit of each repository a release is built from
