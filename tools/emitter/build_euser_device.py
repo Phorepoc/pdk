@@ -218,11 +218,25 @@ def _heap_overlay() -> None:
             '\tif (!addr) { TName n = RProcess().Name(); RDebug::Printf("[heapfail] %S size=%d heap=%d max=%d", '
             '&n, aSize, iChunkSize, iMaxLength); }\n\t\n#ifdef ENABLE_BTRACE')
     text = text.replace(anchor, hook).replace('#include "heap_hybrid.h"', '#include "heap_hybrid.h"\n#include <e32debug.h>', 1)
-    d = os.path.join(BUILD, "arm", "work", "_euser_overlay")
-    os.makedirs(d, exist_ok=True)
-    out = os.path.join(d, "heap_hybrid.cpp")
-    with open(out, "w", encoding="latin-1", newline="\n") as f:
-        f.write(text)
+    # written only when it differs: every importer of this module (stub_audit.py, the registry readers) runs this,
+    # and a container build may have left the file root-owned -- the same text is then used as it is; an unwritable
+    # different one goes to a private temporary folder instead (CI core build 2026-11-26: EACCES in stub_audit)
+    out = os.path.join(BUILD, "arm", "work", "_euser_overlay", "heap_hybrid.cpp")
+    try:
+        with open(out, encoding="latin-1", newline="") as f:
+            same = f.read() == text
+    except OSError:
+        same = False
+    if not same:
+        try:
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, "w", encoding="latin-1", newline="\n") as f:
+                f.write(text)
+        except OSError:
+            import tempfile
+            out = os.path.join(tempfile.mkdtemp(prefix="euser_overlay_"), "heap_hybrid.cpp")
+            with open(out, "w", encoding="latin-1", newline="\n") as f:
+                f.write(text)
     DEVICE_SOURCES[i] = out
 _heap_overlay()
 

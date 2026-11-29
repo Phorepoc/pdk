@@ -82,7 +82,7 @@ def main():
     maps = [os.path.join(a.build, "rom", "romsect.bin.map")]
     maps += sorted(glob.glob(".bootstrap-build/ekern.rom.map") + glob.glob("*/.bootstrap-build/ekern.rom.map")
                    + glob.glob(os.path.join(a.build, "**", "ekern.rom.map"), recursive=True)
-                   # the board recipe's copy of the whole-ROM map (adaptation-pinephone recipes/image.sh: <build>/<board>/symbian.img.map)
+                   # the board recipe's copy of the whole-ROM map (a phone board's recipes/image.sh: <build>/<board>/symbian.img.map)
                    + glob.glob(os.path.join(a.build, "*", "symbian.img.map")))
     maps = [m for m in dict.fromkeys(maps) if os.path.exists(m)]
     if not maps:

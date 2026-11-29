@@ -16,7 +16,7 @@ import (
 	"github.com/Phorepoc/pdk/lib/transport"
 )
 
-// The rig's debug link (adaptation-x32 ekern/xk_netlog_proto.h; reference tool adaptation-pc tools/gpd-rig/rigctl.py):
+// The rig's debug link (the x86 board kernel's ekern/xk_netlog_proto.h; reference tool: the PC board's tools/gpd-rig/rigctl.py):
 //
 //	device -> lab   UDP broadcast to :6666   "PHL1" | boot id u32 | seq u32 | log bytes
 //	lab -> device   UDP to :6667             "PHC1" | token u32 | cmd id u32 | op u8 | args

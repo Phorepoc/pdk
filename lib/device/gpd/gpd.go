@@ -3,7 +3,7 @@
 
 // Package gpd drives the GPD Win 2 test rig: a real PC that netboots the Phorepoc kernel from PhoneLab over HTTP (iPXE ->
 // GRUB -> phorepoc.elf, all served from /gpd/ by SlotHandler) and talks back over UDP (kernel log broadcasts on :6666,
-// commands on :6667; see port.go). The rig is a second kind of device next to the PinePhone: it reuses the same Session,
+// commands on :6667; see port.go). The rig is a second kind of device next to the phone: it reuses the same Session,
 // boot and log store, so log_lines, wait_for, boots and boot_report work unchanged.
 //
 // Config, [[device]] id = "gpd-win2" driver = "gpd", [device.opts]:
@@ -177,11 +177,11 @@ var (
 	reUnexp     = regexp.MustCompile(`^===== rig: unexpected reset after (\d+)s of silence =====$`)
 	reCommanded = regexp.MustCompile(`^===== rig: commanded reset =====$`)
 	reTag       = regexp.MustCompile(`^\[(tco|netlog|ure|disklog)\]`)
-	// the rig's Linux side (adaptation-pc tools/gpd-rig/linux/phorepoc-collect): how the last Phorepoc boot ended
-	reReport    = regexp.MustCompile(`^\[rig\] report kind=(\S+) boot=(\S+)(?: bytes=(\d+))?(?: log=(\S+))?`)
-	reRigFault  = regexp.MustCompile(`^\[rig\] fault (.*)$`)
-	reFatal     = regexp.MustCompile(`FATAL|\*\*\* ExcFault|kernel panic`)
-	reThreads   = regexp.MustCompile(`(?i)thread dump`)
+	// the rig's Linux side (the PC board's tools/gpd-rig/linux/phorepoc-collect): how the last Phorepoc boot ended
+	reReport   = regexp.MustCompile(`^\[rig\] report kind=(\S+) boot=(\S+)(?: bytes=(\d+))?(?: log=(\S+))?`)
+	reRigFault = regexp.MustCompile(`^\[rig\] fault (.*)$`)
+	reFatal    = regexp.MustCompile(`FATAL|\*\*\* ExcFault|kernel panic`)
+	reThreads  = regexp.MustCompile(`(?i)thread dump`)
 )
 
 // BootStart: the marker the link inserts for a new PHL1 boot id.

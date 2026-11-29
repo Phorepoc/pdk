@@ -102,7 +102,7 @@ A build is incremental at every level, and every reuse is decided by **content**
 every file now, an unpacked layer dates every object when it was unpacked):
 
 - **The board's layer.** `board-<board>:main` holds the core objects and the board's own, so a variant or release only
-  compiles what its inputs changed (a trivial change to one core file: 24 objects of ~28,000 on the PinePhone image, 1
+  compiles what its inputs changed (a trivial change to one core file: 24 objects of ~28,000 on a phone image, 1
   on the PC image). Every object is still reused only by content (below), so a layer made from other inputs costs a
   rebuild and nothing else. `board_layer: false` starts from the core layer alone. `tools/ci/image_manifest.py` writes
   what a build tree ships (every E32 image's hash without its header time, and the ROM maps' file lists and sizes);
