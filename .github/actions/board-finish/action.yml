@@ -103,11 +103,12 @@ runs:
 
     # The stub ratchet (tools/stub_audit.py, docs/stub-audit.md): no new link stub in any image. A core build checks the
     # components alone (--core: the boards' own images are not there to find); a board checks everything it ships,
-    # after its image recipe has built the core libraries and the kernel-side images. (The 64-bit back end writes no
-    # stub records yet: x32 and arm only.)
+    # after its image recipe has built the core libraries and the kernel-side images. (arm64 and x64: under
+    # allow_failures while they are brought up.)
     - name: Stub audit (core build)
-      if: inputs.core_arch != '' && (inputs.arch == 'x32' || inputs.arch == 'arm')
+      if: inputs.core_arch != ''
       shell: bash
+      continue-on-error: ${{ inputs.allow_failures == 'true' }}
       run: python3 pdk/tools/stub_audit.py check --arch "$PHOREPOC_ARCH" --core
 
     - name: Own the build folder (the container wrote it as root)

@@ -36,6 +36,7 @@ import paths  # noqa: E402
 from paths import BUILD  # noqa: E402
 
 ALLOW_DIR = os.path.join(HERE, "stub-allow")
+LP64_ARCHES = ("arm64", "x64")      # a reason flagged `lp64` (the 64-bit bring-up) holds only in their allowlists
 
 # the C++ runtime names every image references for unwinding / RTTI matching; the emitter stubs them, nothing calls them
 EH_RUNTIME = re.compile(r"^(__cxa_begin_cleanup|__cxa_type_match|__cxa_call_unexpected|__gnu_unwind_frame|"
@@ -108,7 +109,7 @@ def demangle(names):
 def load_reasons():
     """{id: (regex of symbols, text, tracking, flags)} from stub-allow/reasons.txt:  id | symbol regex | text | tracking [| flags]  (fields split on " | "; a regex may hold a bare |).
     flag `board`: some board's adaptation provides the name (that board's build no longer has the stub), so a line under
-    this reason is never reported as unneeded."""
+    this reason is never reported as unneeded. Flag `lp64`: the reason holds only in the arm64 and x64 allowlists."""
     out = {}
     path = os.path.join(ALLOW_DIR, "reasons.txt")
     if os.path.exists(path):
@@ -264,7 +265,8 @@ def cmd_allow(arch, rom_args):
     if eh:
         print("#eh allowed")
     for image, n in sorted(real):
-        rid = next((r for r, (rx, _t, _k, _f) in reasons.items() if rx.search(n)), "R0")
+        rid = next((r for r, (rx, _t, _k, f) in reasons.items()
+                    if rx.search(n) and ("lp64" not in f or arch in LP64_ARCHES)), "R0")
         print(f"{rid} {image} {n}")
     return 0
 
@@ -289,7 +291,8 @@ def cmd_check(arch, rom_args, core=False):
         print(f"stub_audit: {len(gone)} allowlist line(s) no image needs any more -- delete them from stub-allow/{arch}.allow:")
         for image, n in gone[:60]:
             print(f"  {allow[(image, n)]} {image} {n}")
-    unknown = sorted({rid for rid in allow.values() if rid not in reasons})
+    unknown = sorted({rid for rid in allow.values() if rid not in reasons
+                      or ("lp64" in reasons[rid][3] and arch not in LP64_ARCHES)})
     if unknown:
         bad += 1
         print(f"stub_audit: allowlist lines with no reason in stub-allow/reasons.txt: {', '.join(unknown)}")
@@ -341,7 +344,8 @@ def cmd_package(arch, repo, since):
             print(f"  {image}: {(demangle([n]) or [n])[0]}")
         print("  Link the provider (a lost LIBRARY line, a configure step), or list it in the package repository's "
               f"stub-allow/{arch}.allow with a reason of the pdk's stub-allow/reasons.txt.")
-    unknown = sorted({rid for rid in allow.values() if rid not in reasons})
+    unknown = sorted({rid for rid in allow.values() if rid not in reasons
+                      or ("lp64" in reasons[rid][3] and arch not in LP64_ARCHES)})
     if unknown:
         bad = 1
         print(f"stub_audit: allowlist lines with no reason in the pdk's stub-allow/reasons.txt: {', '.join(unknown)}")

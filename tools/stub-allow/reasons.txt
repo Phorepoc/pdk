@@ -6,3 +6,4 @@ R1 | ^m3g | M3G (JSR-184) engine, `m3gcore`: no source in any release -- write i
 R3 | 4Java | JRT registry client (Java::CJavaRegistry*): `javaregistryclient` is not in the released sources -- write it | docs/stub-audit.md, reason R3
 R4 | ^(_Z7E32Mainv|_ZN4User|_ZN7UserSvr|_ZN8UserHeap) | BrowserNG's own EXE start-up (E32Main and the euser start-up calls): the stock browser is not shipped, it is not linked against the start-up library | docs/stub-audit.md, reason R4
 R8 | CWlanHwInit | the licensee's WLAN hardware-init plug-in: a board with WLAN supplies it (adaptation `wlanhwinit`), a board without says "not present" | docs/stub-audit.md, reason R8 | board
+R64 | . | 64-bit bring-up: the provider is not built for the architecture yet (libc, estlib, libstdcpp ...) or does not export the name yet (typeinfo `_ZTI*`) -- build it | docs/stub-audit.md, reason R64 | lp64
