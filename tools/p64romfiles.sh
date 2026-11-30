@@ -16,6 +16,7 @@
 #   P64_ARCH          arm64 | x64                                                                   (required)
 #   P64_BOARD         the board's name in the record                                                (required)
 #   P64_NGA=1         the board's ROM is NGA
+#   P64_PLUGINS       the 64-bit build's ECOM registrations (a classic ROM's 2001b70b.rsc)
 #   P64_CHECKOUTS     the build's git checkouts, ':'-separated (pdk, core, the adaptations)
 #   PHOREPOC_RECORD_REPOS   further "repo <name> <commit>" lines (p64record.sh)
 #   P64_ROM_ARGS      further p64rom.py arguments (--builtin-device ...)
@@ -31,7 +32,7 @@ python3 -I "$T/romls.py" "$P64_RELEASE" --extract "$W/data" --match '.*' > "$W/r
 IFS=: read -r -a CO <<< "${P64_CHECKOUTS:-}"
 bash "$T/p64record.sh" "$W/build.txt" "$P64_BOARD" "${CO[@]}"
 python3 "$T/p64args.py" "$W/release.lst" "$W/data" "$W/rom.args" --record "$W/build.txt" --devices "$W/devices.txt" \
-  $([ "${P64_NGA:-0}" = 1 ] && echo --nga)
+  $([ "${P64_NGA:-0}" = 1 ] && echo --nga) ${P64_PLUGINS:+--plugins "$P64_PLUGINS"}
 # the release's built-in devices, by the ids make_phorepoc_rom.sh gives them (the kernel's board hook supplies each
 # factory; surfacemanagerdriver.ldd only in an NGA ROM)
 DEV=()
