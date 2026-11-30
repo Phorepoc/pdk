@@ -884,8 +884,9 @@ def build(key: str) -> int:
             return 1
         archives.append(a)
     # `x32_archives`: PREBUILT ar archives (repo-relative), linked like STATICLIBRARYs,
-    # built outside the registry
-    for a in comp.get("x32_archives", []):
+    # built outside the registry. A 64-bit build takes `<arch>_archives` (arm64_archives, x64_archives) when the entry
+    # has one: a prebuilt library is built per architecture, and its set can differ (Mesa: the phone's or the VM's GPU driver)
+    for a in comp.get(f"{ARCH}_archives", comp.get("x32_archives", [])) if LP64 else comp.get("x32_archives", []):
         a = pathres(a)
         if not os.path.exists(a):
             # a prebuilt archive a layer's prepare recipe makes: without it the component cannot be what the registry says

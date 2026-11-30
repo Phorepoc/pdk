@@ -294,7 +294,8 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
     # (a shipped twin's soname is the ROM name it is staged under: rom_as)
     soname = (B.C.COMPONENTS.get(key) or {}).get("rom_as") or rom if key in _twins(B).values() else rom
     base = [gxx, *_ld_flags(B), f"-Wl,-soname,{soname}", f"-Wl,-e,{entry}", f"-Wl,-u,{entry}"] + \
-        (["-Wl,--gc-sections"] if m.is_exe else []) + comp.get("ldflags", [])
+        (["-Wl,--gc-sections"] if m.is_exe else []) + comp.get("ldflags", []) + \
+        [f"-Wl,--wrap={n}" for n in comp.get("link_wrap", [])]   # (registry link_wrap: phgl's one GL heap, as on x32)
     # x32_sys_archives (pheeh: the architecture's libgcc_eh.a + libsupc++.a): every name its .def exports is pulled in
     force = []
     if sys_archives:
