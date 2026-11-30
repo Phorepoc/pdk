@@ -107,8 +107,33 @@ def _syms(B, elf: str, mode: str) -> set[str]:
     return names
 
 
+def _twins(B) -> dict:
+    """{component: its shipped twin} -- a registry entry with rom_as="<x>.dll" is staged in the ROM under component x's
+    name (ws32_nga for ws32 in an NGA ROM, alfdecoderserverclient_real for the null alfdecoderserverclient)."""
+    t = getattr(B, "_lp64_twins", None)
+    if t is None:
+        t = {}
+        for k, c in B.C.COMPONENTS.items():
+            base = (c.get("rom_as") or "").rsplit(".", 1)[0].lower()
+            if base and base != k and base in B.C.COMPONENTS:
+                t[base] = k
+        B._lp64_twins = t
+    return t
+
+
 def _provider(B, stem: str):
-    """(rom, elf, export list) of a LIBRARY entry, or None when it is not built for this architecture."""
+    """(rom, elf, export list) of a LIBRARY entry, or None when it is not built for this architecture. A component with
+    a shipped twin (_twins) is linked against the twin: the release's image, a superset numbered alike (_twin_frozen),
+    whose soname is the shared ROM name. Until the twin is built, the component itself."""
+    twin = _twins(B).get(stem)
+    if twin:
+        p = _provider_of(B, twin)
+        if p:
+            return (B.C.COMPONENTS[twin]["rom_as"], p[1], p[2])	# imported under the ROM name it is staged as
+    return _provider_of(B, stem)
+
+
+def _provider_of(B, stem: str):
     if stem == "euser":
         rom = "euser.dll"
     elif stem in BASE:
@@ -126,6 +151,32 @@ def _frozen(B, key: str) -> str:
     return os.path.join(B.RUNTIME, "defs", key.lower() + ".add")
 
 
+def _read_frozen(path: str) -> list[str] | None:
+    return [l.strip() for l in open(path) if l.strip()] if os.path.isfile(path) else None
+
+
+def _twin_frozen(B, key: str) -> list[str] | None:
+    """The frozen LP64 additions of `key`. An NGA twin (ws32_nga, bitgdi_nga ...) is staged under its classic name in an
+    NGA ROM, where every client linked against the classic image imports from it BY ORDINAL: the pair must number its
+    exports alike. So does every registry rom_as pair (_twins: alfdecoderserverclient and its _real). Their .def parts
+    are the same 2010 file; the additions are one list for both -- the shipped twin's frozen order, then the other's own names (the NGA image has no export there, as the 32-bit NGA def's ABSENT entries). Each
+    frozen apart, ws32's RWindowGroup::Construct sat 7 ordinals from ws32_nga's (arm64 NGA r70: every client's
+    CreateWindowGroup came from another export, WSERV panicked them EWservPanicWindow)."""
+    twins = _twins(B)
+    if key in twins:
+        nga, classic = twins[key], key
+    else:
+        base = next((b for b, t in twins.items() if t == key), None)
+        if base is None:
+            return _read_frozen(_frozen(B, key))
+        nga, classic = key, base
+    fn, fc = _read_frozen(_frozen(B, nga)), _read_frozen(_frozen(B, classic))
+    if fn is None or fc is None:
+        return _read_frozen(_frozen(B, key))
+    seen = set(fn)
+    return fn + [x for x in fc if x != "-" and x not in seen]
+
+
 def _exports(B, key, comp, m, defined: set[str], work: str) -> list[str]:
     if m.is_exe and m.targettype != "exexp":       # (an exexp EXE exports by its .def, as a DLL: efile)
         return []
@@ -136,8 +187,7 @@ def _exports(B, key, comp, m, defined: set[str], work: str) -> list[str]:
     fixed = {"ani": "_Z15CreateCAnimDllLv", "fsy": "CreateFileSystem"}.get(m.targettype)
     if fixed and not (defp and os.path.isfile(defp)):
         return [fixed] + sorted(defined - {fixed})
-    fz = _frozen(B, key)
-    frozen = [l.strip() for l in open(fz) if l.strip()] if os.path.isfile(fz) else None
+    frozen = _twin_frozen(B, key)
     names, extra = lp64_def.freeze(defp if defp and os.path.isfile(defp) else None, defined, frozen)
     with open(os.path.join(work, key + ".lp64.add"), "w", newline="\n") as fh:     # a grown list, to freeze in core
         fh.write("\n".join(extra) + "\n")
@@ -219,7 +269,9 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
     elf = os.path.join(work, key + ".elf")
     gxx = _tool(B, "g++")
     # the soname is the image name: an importer's DT_NEEDED is then "euser.dll", not this build tree's path
-    base = [gxx, *_ld_flags(B), f"-Wl,-soname,{rom}", f"-Wl,-e,{entry}", f"-Wl,-u,{entry}"] + \
+    # (a shipped twin's soname is the ROM name it is staged under: rom_as)
+    soname = (B.C.COMPONENTS.get(key) or {}).get("rom_as") or rom if key in _twins(B).values() else rom
+    base = [gxx, *_ld_flags(B), f"-Wl,-soname,{soname}", f"-Wl,-e,{entry}", f"-Wl,-u,{entry}"] + \
         (["-Wl,--gc-sections"] if m.is_exe else []) + comp.get("ldflags", [])
     grp =["-Wl,--start-group", *archives, "-Wl,--end-group"] if archives else []
     inputs = [entry_o] + objs + rt_objs + grp + [e for _, e, _ in provs]

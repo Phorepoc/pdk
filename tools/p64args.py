@@ -26,7 +26,12 @@ import re
 # x32_rom_args.py NGA_TWINS -> the twin image the NGA ROM stages under the plain name (registry rom= / rom_as=)
 NGA_TWINS = {"wserv.exe": "wserv_nga.exe", "ws32.dll": "ws32_nga.dll", "wsgraphicdrawer.dll": "wsgraphicdrawer_nga.dll",
              "remotegc.dll": "remotegc_nga.dll", "sgresource.dll": "sgresource_nga.dll",
-             "surfaceupdateclient.dll": "surfaceupdateclient_nga.dll", "bitgdi.dll": "bitgdi_nga.dll"}
+             "surfaceupdateclient.dll": "surfaceupdateclient_nga.dll", "bitgdi.dll": "bitgdi_nga.dll",
+             # the real Alfred/Hitchcock clients (registry alf=2, rom_as): the release is ALF=s2 (x32_rom_args.py ALF_LV 2
+             # stages them in place of the null clients). lp64link links every importer against these twins.
+             "alfclient.dll": "alfclient_real.dll", "alfdecoderserverclient.dll": "alfdecoderserverclient_real.dll",
+             "goommonitor.dll": "goommonitor_real.dll", "libEGL.dll": "libEGL_alf.dll",
+             "gfxtransadapter.dll": "gfxtransadapter_alf.dll", "sflibopenvgrefimpl.dll": "sflibopenvgrefimpl_alf.dll"}
 # a classic (non-NGA) ROM from an NGA release: the standard render-stage plug-in is the non-NGA one (registry
 # wsstdplugin, 2001b70b) in place of the NGA one (wsstdplugin_nga, 10286378); its ECOM registration from --plugins
 CLASSIC_STAGE = ("10286378", "2001b70b")
@@ -121,7 +126,7 @@ def main():
         if p.startswith("sys/bin/"):
             src = SLOTS.get(leaf, leaf)
             if a.nga:
-                src = NGA_TWINS.get(src, src)
+                src = {k.lower(): v for k, v in NGA_TWINS.items()}.get(src.lower(), src)
             out += ["--xip", z + "=" + src]
             continue
         if not a.nga and p.startswith("resource/plugins/") and is_alf_plugin(leaf):
