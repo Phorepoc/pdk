@@ -48,6 +48,11 @@ name: board-image
 on:
   workflow_call:
     inputs:
+      board_conf:
+        description: "A board build: the caller's board file (board.conf; board-arm64.conf = the same board's 64-bit build, its lock board-arm64.lock else board.lock)"
+        type: string
+        required: false
+        default: board.conf
       arch:
         description: "Build core alone for this architecture (x32, arm, or the 64-bit arm64 and x64); empty = the caller is a board repository"
         type: string
@@ -121,7 +126,7 @@ jobs:
 
       - id: setup
         uses: Phorepoc/pdk/.github/actions/board-setup@main
-        with: { arch: "${{ inputs.arch }}" }
+        with: { arch: "${{ inputs.arch }}", board_conf: "${{ inputs.board_conf }}" }
 
       # The best starting tree that exists: the board's own layer (board-<board>:main, made by an earlier main build of this
       # board: its objects too), else core-<arch> at the pinned core commit, else :main, else nothing (a cold build). What
@@ -131,7 +136,7 @@ jobs:
         run: |
           pre="${{ inputs.layer_prefix }}"; board="${{ steps.setup.outputs.board }}"; arch="${{ steps.setup.outputs.arch }}"
           cands=""
-          [ -n "$board" ] && [ "${{ inputs.board_layer }}" = true ] && cands="board-$board:${pre}main"
+          [ -n "$board" ] && [ "${{ inputs.board_layer }}" = true ] && cands="${{ steps.setup.outputs.layer }}:${pre}main"
           cands="$cands core-$arch:$pre${{ steps.setup.outputs.core }} core-$arch:${pre}main"
           # a test prefix keeps a board's OWN layer apart; the real core layers are only read, so a test still starts warm
           [ -n "$board" ] && [ -n "$pre" ] && cands="$cands core-$arch:${{ steps.setup.outputs.core }} core-$arch:main"
@@ -214,6 +219,7 @@ jobs:
         with:
           arch: ${{ steps.setup.outputs.arch }}
           board: ${{ steps.setup.outputs.board }}
+          layer: ${{ steps.setup.outputs.layer }}
           core: ${{ steps.setup.outputs.core }}
           list: ${{ steps.setup.outputs.list }}
           core_arch: ${{ inputs.arch }}
@@ -241,7 +247,7 @@ jobs:
     steps:
       - id: setup
         uses: Phorepoc/pdk/.github/actions/board-setup@main
-        with: { arch: "${{ inputs.arch }}" }
+        with: { arch: "${{ inputs.arch }}", board_conf: "${{ inputs.board_conf }}" }
 
       - name: The prepared tree
         run: |
@@ -279,7 +285,7 @@ jobs:
     steps:
       - id: setup
         uses: Phorepoc/pdk/.github/actions/board-setup@main
-        with: { arch: "${{ inputs.arch }}" }
+        with: { arch: "${{ inputs.arch }}", board_conf: "${{ inputs.board_conf }}" }
 
       - name: The prepared tree + every shard's objects
         run: |
@@ -300,6 +306,7 @@ jobs:
         with:
           arch: ${{ steps.setup.outputs.arch }}
           board: ${{ steps.setup.outputs.board }}
+          layer: ${{ steps.setup.outputs.layer }}
           core: ${{ steps.setup.outputs.core }}
           list: ${{ steps.setup.outputs.list }}
           core_arch: ${{ inputs.arch }}

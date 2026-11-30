@@ -20,6 +20,10 @@ inputs:
     description: with arch, the repositories built on top of core besides it (a package repository and what it needs, at main; the caller at its commit)
     required: false
     default: ""
+  board_conf:
+    description: a board build, the caller's board file (board.conf; board-arm64.conf = the same board's 64-bit build). Its lock is the file of the same name ending .lock, else board.lock
+    required: false
+    default: board.conf
 outputs:
   list:
     description: the repositories checked out
@@ -33,6 +37,9 @@ outputs:
   arch:
     description: the architecture built for
     value: ${{ steps.repos.outputs.arch }}
+  layer:
+    description: the board layer's image name (board-<board>; board-<board>-<arch> for a board file other than board.conf)
+    value: ${{ steps.repos.outputs.layer }}
   release:
     description: the board's release recipe (board.conf RELEASE)
     value: ${{ steps.repos.outputs.release }}
@@ -62,16 +69,20 @@ runs:
           echo "list=pdk core ${{ inputs.repos }}" >> "$GITHUB_OUTPUT"; echo "arch=${{ inputs.arch }}" >> "$GITHUB_OUTPUT"
           exit 0
         fi
-        [ -f caller/board.conf ] || { echo "no board.conf in ${{ github.repository }} (and no arch given)"; exit 1; }
-        NAME= ARCH= REPOS= RELEASE=; . caller/board.conf
+        conf="${{ inputs.board_conf }}"
+        case "$conf" in board*.conf) ;; *) echo "board_conf: a board*.conf file name, not '$conf'"; exit 1;; esac
+        [ -f "caller/$conf" ] || { echo "no $conf in ${{ github.repository }} (and no arch given)"; exit 1; }
+        NAME= ARCH= REPOS= RELEASE=; . "caller/$conf"
         [ -n "$NAME" ] && [ -n "$ARCH" ] || { echo "board.conf: NAME and ARCH are required"; exit 1; }
         { echo "list=pdk core $REPOS"; echo "board=$NAME"; echo "arch=$ARCH"; echo "release=$RELEASE"; } >> "$GITHUB_OUTPUT"
+        if [ "$conf" = board.conf ]; then echo "layer=board-$NAME" >> "$GITHUB_OUTPUT"; else echo "layer=board-$NAME-$ARCH" >> "$GITHUB_OUTPUT"; fi
 
     - name: Check out the repositories at the pinned commits
       id: pin
       shell: bash
       run: |
-        lock=caller/board.lock
+        conf="${{ inputs.board_conf }}"; lock="caller/${conf%.conf}.lock"
+        [ -f "$lock" ] || lock=caller/board.lock
         : > built-from.txt
         for r in ${{ steps.repos.outputs.list }}; do
           grep -q "^$r " built-from.txt && continue   # a repository listed twice (a package repos list naming core again) is checked out once
@@ -91,6 +102,10 @@ runs:
           git -C "$r" fetch -q --depth 1 "https://github.com/${{ github.repository_owner }}/$r.git" "$ref"
           git -C "$r" checkout -q FETCH_HEAD
           echo "$r $(git -C "$r" rev-parse HEAD)" >> built-from.txt
+          # the caller's other board file (board-arm64.conf): phe reads the checkout's board.conf, so it takes its place
+          if [ -z "${{ inputs.arch }}" ] && [ "${{ github.repository }}" = "${{ github.repository_owner }}/$r" ] && [ "$conf" != board.conf ]; then
+            cp "$r/$conf" "$r/board.conf"
+          fi
         done
         cat built-from.txt
         echo "core=$(awk '$1 == "core" { print $2 }' built-from.txt)" >> "$GITHUB_OUTPUT"
