@@ -7,16 +7,5 @@ drtrvct2_2.dll
 scppnwdl.dll
 stdnew.dll
 # not built for 64-bit yet
-alfcontainerwidget.dll
-alfscrollbarwidget.dll
-alfviewwidget.dll
-alfwidgetfactory.dll
 libssl.dll
 libstdcppv5.dll
-mulcoverflowwidget.dll
-muldatamodel.dll
-mulsliderwidget.dll
-mulutility.dll
-sslresume.exe
-ssltest.exe
-muldatamodelplugin.dll
