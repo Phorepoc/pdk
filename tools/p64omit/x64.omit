@@ -1,5 +1,1 @@
-# built-in devices the x64 kernel does not link yet (its board hook supplies ids 1-4 only)
-ecamerasc.ldd
-camerasc.pdd
-sgdevice.ldd
-pipelib.ldd
+# (empty: every image of the released 32-bit PC ROM is in the 64-bit one; the x64 kernel links built-in devices 1-9)
