@@ -38,7 +38,9 @@ shift 2
     fi
     g() { git -c safe.directory='*' -C "$d" "$@"; }
     g rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
-    name=$(g remote get-url origin 2>/dev/null | sed 's#\.git$##; s#.*[/:]##')
+    # (no origin -- CI's checkouts are `git init` + a fetch: git exits 2, which pipefail would make fatal; the
+    # folder's name stands in)
+    name=$( { g remote get-url origin 2>/dev/null || true; } | sed 's#\.git$##; s#.*[/:]##')
     name=${name:-$(basename "$(cd "$d" && pwd -P)")}
     seen="$seen$name "
     dirty=
