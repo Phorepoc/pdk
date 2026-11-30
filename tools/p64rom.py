@@ -23,8 +23,8 @@ built-in device's data is its u32 id; the kernel's board hook supplies the facto
     p64rom.py <args file> <out.bin> --images DIR [--images DIR ...] [--builtin-device Z=ldd:<id> ...]
               [--xip Z=<32-bit source> ...] [--omit <file>] [--secondary-name efile.exe] [--list out.txt]
 
-An --xip image is the 64-bit image of its ROM leaf name, else of its 32-bit source's leaf name (the SSM ROM's
-estart.exe is e32strt.exe). --omit names images left out on purpose; each one is reported.
+An --xip image is the 64-bit image of its 32-bit source's leaf name, else of its ROM leaf name: a slot rename
+(EWSRV.EXE = wserv.exe, ECONS.DLL = econswserv.dll, estart.exe = e32strt.exe) takes the image the 32-bit ROM took. --omit names images left out on purpose; each one is reported.
 """
 import argparse
 import os
@@ -112,8 +112,9 @@ def collect(pairs, image_dirs, secondary, omit=frozenset(), omitted=None):
             if leaf(rom) in omit:
                 omitted.append(rom)
                 continue
-            # the image of the ROM path's leaf name; else of the 32-bit source's (Sys\Bin\estart.exe = e32strt.exe)
-            host = index.get(leaf(rom)) or index.get(leaf(src))
+            # the image of the 32-bit source's leaf name, else of the ROM path's: a slot rename takes the source
+            # (Sys\Bin\EWSRV.EXE = wserv.exe, the graphical window server, not the text one built as ewsrv.exe)
+            host = index.get(leaf(src)) or index.get(leaf(rom))
             if host is None:
                 errors.append("%s: no 64-bit image %s in %s" % (rom, leaf(rom), ", ".join(image_dirs)))
                 continue
