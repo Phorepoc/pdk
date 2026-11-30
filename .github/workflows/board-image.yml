@@ -136,7 +136,7 @@ jobs:
         run: |
           pre="${{ inputs.layer_prefix }}"; board="${{ steps.setup.outputs.board }}"; arch="${{ steps.setup.outputs.arch }}"
           cands=""
-          [ -n "$board" ] && [ "${{ inputs.board_layer }}" = true ] && cands="${{ steps.setup.outputs.layer }}:${pre}main"
+          [ -n "$board" ] && [ "${{ inputs.board_layer }}" = true ] && cands="board-$board:${pre}main"
           cands="$cands core-$arch:$pre${{ steps.setup.outputs.core }} core-$arch:${pre}main"
           # a test prefix keeps a board's OWN layer apart; the real core layers are only read, so a test still starts warm
           [ -n "$board" ] && [ -n "$pre" ] && cands="$cands core-$arch:${{ steps.setup.outputs.core }} core-$arch:main"
@@ -219,7 +219,6 @@ jobs:
         with:
           arch: ${{ steps.setup.outputs.arch }}
           board: ${{ steps.setup.outputs.board }}
-          layer: ${{ steps.setup.outputs.layer }}
           core: ${{ steps.setup.outputs.core }}
           list: ${{ steps.setup.outputs.list }}
           core_arch: ${{ inputs.arch }}
@@ -306,7 +305,6 @@ jobs:
         with:
           arch: ${{ steps.setup.outputs.arch }}
           board: ${{ steps.setup.outputs.board }}
-          layer: ${{ steps.setup.outputs.layer }}
           core: ${{ steps.setup.outputs.core }}
           list: ${{ steps.setup.outputs.list }}
           core_arch: ${{ inputs.arch }}
