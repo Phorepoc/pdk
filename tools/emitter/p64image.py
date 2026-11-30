@@ -129,6 +129,14 @@ def layout(elf):
     if ".dynamic" in inside and set(inside) <= {".dynamic", ".got", ".got.plt"} \
             and not any(rw[3] <= r[0] < rw[3] + rw[6] for r in elf.dynrelocs()):
         return rx[3], code, rw[3], bytearray(), 0
+    # The same load holding import slots (the AArch64 PLT's .got.plt, GLOB_DAT words) is no writable static either:
+    # it joins the code section at its link offset (the PLT reaches it PC-relative) and its slots become code-section
+    # import sites, filled like a classic IAT. A locale DLL must load with no data segment: the kernel refuses static
+    # data for a code segment created without a client process (LoadLocale -5 on arm64).
+    if ".dynamic" in inside and set(inside) <= {".dynamic", ".got", ".got.plt"} and rw[6] == rw[5]:
+        code += b"\0" * (rw[3] - rx[3] - len(code))
+        code += elf.b[rw[2]:rw[2] + rw[5]]
+        return rx[3], code, rw[3] + rw[6], bytearray(), 0
     data = bytearray(elf.b[rw[2]:rw[2] + rw[5]])
     # the data image starts on a 64-byte boundary of the ELF: the loader puts it at a page-aligned base, and a RW
     # load starting at 8 mod 16 would move every 16-aligned object to 8 mod 16 (SSE aligned stores fault). The
