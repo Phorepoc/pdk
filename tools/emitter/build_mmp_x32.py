@@ -1296,14 +1296,23 @@ def main() -> int:
             rc = 1
             continue
         try:
-            rc |= build(k)
+            r = build(k)
+            if r:       # (a return path that printed no FAIL line: the CI guard names failed components by FAIL)
+                print(f"  FAILED: {k} (exit {r})")
+            rc |= r
         except (SystemExit, Exception) as e:
             print(f"  FAILED: {str(e)[:1500]}")
             rc = 1
     if LP64 and not COMPILE_ONLY:       # what linked before a provider of its existed (x32: `phe component stale`)
         import lp64link
         me = sys.modules[__name__]
-        rc |= lp64link.relink(me, lambda k: lp64link.build_base(me, k) if k in lp64link.BASE else build(k))
+
+        def _again(k):
+            r = lp64link.build_base(me, k) if k in lp64link.BASE else build(k)
+            if r:
+                print(f"=== {k}: relink\n  FAILED: {k} (relink exit {r})")
+            return r
+        rc |= lp64link.relink(me, _again)
     return rc
 
 
