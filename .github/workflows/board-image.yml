@@ -264,7 +264,9 @@ jobs:
 
       - name: The files this shard wrote
         run: |
-          sudo find build -newer build/.shard-start \( -type f -o -type l \) -print0 \
+          # (not the 64-bit source views, build/lp64-view-*: link trees the builder makes again from the shims, and
+          # links whose targets live in another job's tree, which tar cannot recreate over the finish job's own view)
+          sudo find build -path 'build/lp64-view-*' -prune -o -newer build/.shard-start \( -type f -o -type l \) -print0 \
             | sudo tar --null -T - --zstd -cf shard-${{ matrix.shard }}.tar.zst
           ls -l shard-${{ matrix.shard }}.tar.zst
 
