@@ -21,6 +21,7 @@ comes from --case (the 32-bit recipe's args) where it names the path, else the l
 """
 import argparse
 import os
+import re
 
 # x32_rom_args.py NGA_TWINS -> the twin image the NGA ROM stages under the plain name (registry rom= / rom_as=)
 NGA_TWINS = {"wserv.exe": "wserv_nga.exe", "ws32.dll": "ws32_nga.dll", "wsgraphicdrawer.dll": "wsgraphicdrawer_nga.dll",
@@ -31,6 +32,38 @@ NGA_TWINS = {"wserv.exe": "wserv_nga.exe", "ws32.dll": "ws32_nga.dll", "wsgraphi
 CLASSIC_STAGE = ("10286378", "2001b70b")
 # the GUI ROM's text-shell slots (x32_rom_args.py TEXT_SHELL)
 SLOTS = {"ewsrv.exe": "wserv.exe", "econs.dll": "econswserv.dll", "estart.exe": "e32strt.exe"}
+
+
+def classic_wsini(raw):
+    """The NGA release's wsini.ini (UTF-16) for the classic window server. Kept: the log lines, the key-click plug-in,
+    screen mode 1 (size, twips, S60 style + softkey location), the fader (ABSOLUTEFADING, FADER, [EXTENDEDFADER]).
+    Dropped: screen mode 2 and the hardware-state keys that switch to it (SCR_ROTATION2 90 needs a screen driver
+    offering 90 degrees, the HAL's single mode does not), the Alfred chain (ALFRED: lines, [alf], [compositor]: no
+    ALF server). The CLASSIC: chain becomes the classic window server's own (as make_phorepoc_rom.sh writes for a
+    classic 32-bit ROM): PLUGINS FLICKERBUFFER STD EXTENDEDFADER, no RENDERSTAGES. A log-lines-only wsini (the first
+    64-bit ROMs) loses the fader and the screen style: the home screen's alpha-drawn content stayed white."""
+    text = raw.decode("utf-16")
+    out, skip_id = [], False
+    for line in text.replace("\r\n", "\n").split("\n"):
+        s = line.strip()
+        if skip_id:
+            skip_id = False
+            if s.upper().startswith("ID "):
+                continue
+        u = s.upper()
+        if u in ("[ALF]", "[COMPOSITOR]"):
+            skip_id = True
+            continue
+        if u.startswith("ALFRED:") or u.startswith("S60_HWSTATE_") or re.match(r"(S60_)?SCR_\w*2$", u.split(" ")[0]):
+            continue
+        if u.startswith("CLASSIC:"):
+            if u.split()[1] == "PLUGINS":
+                out.append("PLUGINS FLICKERBUFFER STD EXTENDEDFADER")
+            continue
+        out.append(line)
+    while out and not out[-1].strip():
+        out.pop()
+    return ("﻿" + "\r\n".join(o.lstrip("﻿") for o in out) + "\r\n").encode("utf-16-le")
 
 
 def is_alf_plugin(leaf):
@@ -93,10 +126,10 @@ def main():
             continue
         data = os.path.join(a.extract, p)
         if not a.nga and p == "system/data/wsini.ini":
-            # a classic ROM: the classic window server's wsini is the log lines only. The NGA release's screen modes
-            # (SCR_ROTATION2 90) need a screen driver offering 90 degrees, which the HAL's single mode does not.
-            data = os.path.join(os.path.dirname(os.path.abspath(a.out)), "wsini_classic.ini")
-            open(data, "wb").write("﻿logenable 1\r\nlog rd\r\n".encode("utf-16-le"))
+            # a classic ROM: the release's wsini made classic (classic_wsini)
+            out_ini = os.path.join(os.path.dirname(os.path.abspath(a.out)), "wsini_classic.ini")
+            open(out_ini, "wb").write(classic_wsini(open(data, "rb").read()))
+            data = out_ini
         if a.record and p == "resource/versions/build.txt":
             data, record_done = a.record, True
         out += ["--data", z + "=" + data]
