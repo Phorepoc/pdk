@@ -99,9 +99,17 @@ def _osview(layers: list) -> str:
     import hashlib
     files = {}
     for layer in layers:
+        # <repo>/.osview-skip: the subtrees of the repository's os/ that are no source layer (a recipe's own inputs:
+        # the 64-bit kernel repositories' os/kernel overlays, which kernel.sh lays over the kernel source itself),
+        # one path per line relative to os/, '#' comments
+        skip = set()
+        sf = os.path.join(os.path.dirname(os.path.abspath(layer)), ".osview-skip")
+        if os.path.isfile(sf):
+            skip = {l.split("#")[0].strip().strip("/") for l in open(sf, encoding="utf-8")} - {""}
         for root, dirs, names in os.walk(layer):
             dirs.sort(key=str.upper); names.sort(key=str.upper)   # NTFS order on every file system (see epoc32_export.py)
-            dirs[:] = [d for d in dirs if d != ".git"]
+            dirs[:] = [d for d in dirs if d != ".git"
+                       and os.path.relpath(os.path.join(root, d), layer).replace(os.sep, "/") not in skip]
             for n in names:
                 p = os.path.join(root, n)
                 rel = os.path.relpath(p, layer)
