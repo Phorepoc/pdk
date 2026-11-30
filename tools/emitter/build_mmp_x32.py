@@ -46,6 +46,25 @@ import subprocess
 import time
 import sys
 
+
+def relink(target: str, link: str) -> None:
+    """<link> -> <target>: made when missing, replaced when it points elsewhere (a build tree made under another checkout
+    path: a CI layer image), left alone when it is no link. Parallel builds may race on it: either one's link stands."""
+    try:
+        if os.readlink(link) == target:
+            return
+        os.remove(link)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return
+    os.makedirs(os.path.dirname(link), exist_ok=True)
+    try:
+        os.symlink(target, link)
+    except FileExistsError:
+        pass
+
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
@@ -213,9 +232,7 @@ if LP64:
     # link in the build tree
     LP64_INC = os.path.join(BUILD, "lp64-inc")
     _eka_link = os.path.join(LP64_INC, "kernelhwsrv", "kernel", "eka")
-    if not os.path.lexists(_eka_link):
-        os.makedirs(os.path.dirname(_eka_link), exist_ok=True)
-        os.symlink(LP64_SHIMS, _eka_link)
+    relink(LP64_SHIMS, _eka_link)
     # exported headers' LP64 shims (lp64_inc, flat like epoc32/include) come before the mmps' system include dirs;
     # other sources' LP64 shims (lp64_src, by their path in the Symbian source) replace them in the source list
     LP64_HDRS = os.path.join(OS_ROOT, "toolchain", "shims", "lp64_inc")
@@ -364,8 +381,9 @@ def _lp64_view(orig_root: str, copies: str, view: str) -> str:
             dirs.add(d)
             d = os.path.dirname(d)
     # the view is made again when the copies change or an original directory on the way gains or loses an entry
-    # (headers the resource pass generates into epoc32/include, say)
-    sig = "\n".join(have + [f"{d or '.'}: {len(os.listdir(os.path.join(orig_root, d)))}" for d in sorted(dirs)
+    # (headers the resource pass generates into epoc32/include, say), or the trees moved: the view's links are absolute,
+    # and a build tree handed on to another checkout path (a CI layer image) would keep links into the old one
+    sig = "\n".join([f"root {orig_root}", f"copies {copies}"] + have + [f"{d or '.'}: {len(os.listdir(os.path.join(orig_root, d)))}" for d in sorted(dirs)
                             if os.path.isdir(os.path.join(orig_root, d))])
     if os.path.isfile(stamp) and open(stamp).read() == sig:
         return view
@@ -621,8 +639,7 @@ def sf_layout(comp, m) -> list[str]:
     for pkg in os.listdir(MMP.BASE):
         if pkg.startswith("oss.FCL.sf.os.") and pkg != own:
             link = os.path.join(osroot, pkg[len("oss.FCL.sf.os."):])
-            if not os.path.lexists(link):
-                os.symlink(os.path.join(MMP.BASE, pkg), link)
+            relink(os.path.join(MMP.BASE, pkg), link)
     out = []
     for d in sorted({os.path.dirname(s) for s in m.sources}):
         r = os.path.relpath(d, os.path.join(MMP.BASE, own))
