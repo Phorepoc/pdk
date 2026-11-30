@@ -7,7 +7,6 @@ drtrvct2_2.dll
 scppnwdl.dll
 stdnew.dll
 # not built for 64-bit yet
-adm.exe
 alfcontainerwidget.dll
 alfscrollbarwidget.dll
 alfviewwidget.dll

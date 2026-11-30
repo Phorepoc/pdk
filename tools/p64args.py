@@ -35,6 +35,8 @@ SLOTS = {"ewsrv.exe": "wserv.exe", "econs.dll": "econswserv.dll", "estart.exe": 
 # ssmtest.exe = the boot test the SSM's non-critical list starts: the 32-bit recipe stages the SSM_TEST component under
 # that name (x32_rom_args.py; the board recipes default it to wlanjoin), so the 64-bit ROM does too
 SLOTS["ssmtest.exe"] = os.environ.get("SSM_TEST", "wlanjoin") + ".exe"
+# images the registry stages under another name (core registry rom_as=): ADM.exe = pheadm
+SLOTS["adm.exe"] = "pheadm.exe"
 
 
 def classic_wsini(raw):
