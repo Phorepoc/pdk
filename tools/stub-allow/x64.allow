@@ -1,5 +1,6 @@
 # Link stubs allowed in the x64 images: reason, image, name. The list only ever shrinks
 # (tools/stub_audit.py check; reasons: stub-allow/reasons.txt, tracked in docs/stub-audit.md).
+#eh allowed
 R64 2000b5e7.dll _ZTI16CWsGraphicDrawer
 R64 2000b5e7.dll _ZTI17MWsObjectProvider
 R64 20016bec.dll _ZTI16CWsGraphicDrawer
