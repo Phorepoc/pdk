@@ -4,6 +4,8 @@ kasyborg.dll
 drtaeabi.dll
 dfprvct2_2.dll
 drtrvct2_2.dll
+scppnwdl.dll
+stdnew.dll
 # not built for 64-bit yet
 adm.exe
 alfcontainerwidget.dll
@@ -16,11 +18,6 @@ mulcoverflowwidget.dll
 muldatamodel.dll
 mulsliderwidget.dll
 mulutility.dll
-pherec.exe
-phevdec.dll
-scppnwdl.dll
 sslresume.exe
 ssltest.exe
-ssmtest.exe
-stdnew.dll
 muldatamodelplugin.dll

@@ -11,7 +11,7 @@ release's bytes; images are named by the 64-bit image p64rom.py takes for them (
   * the GUI ROM's slots: EWSRV.EXE = wserv.exe (the graphical window server, not the text one) and ECONS.DLL =
     econswserv.dll (x32_rom_args.py TEXT_SHELL);
   * --nga (a board whose ROM is NGA): the NGA twins under the plain names (x32_rom_args.py NGA_TWINS: rom_as);
-  * estart.exe = e32strt.exe (the SSM ROM's);
+  * estart.exe = e32strt.exe (the SSM ROM's); ssmtest.exe = the SSM_TEST component (default wlanjoin, as the 32-bit recipe);
   * without --nga (a classic ROM), the standard render-stage plug-in 2001b70b (its registration from --plugins) in
     place of the NGA release's 10286378, a wsini with the log lines only (no screen modes, no startup line), and no
     ECOM registrations of the ALF server's plug-ins (alf*.rsc, tfxsrvplugin.rsc: there is no ALF server).
@@ -32,6 +32,9 @@ NGA_TWINS = {"wserv.exe": "wserv_nga.exe", "ws32.dll": "ws32_nga.dll", "wsgraphi
 CLASSIC_STAGE = ("10286378", "2001b70b")
 # the GUI ROM's text-shell slots (x32_rom_args.py TEXT_SHELL)
 SLOTS = {"ewsrv.exe": "wserv.exe", "econs.dll": "econswserv.dll", "estart.exe": "e32strt.exe"}
+# ssmtest.exe = the boot test the SSM's non-critical list starts: the 32-bit recipe stages the SSM_TEST component under
+# that name (x32_rom_args.py; the board recipes default it to wlanjoin), so the 64-bit ROM does too
+SLOTS["ssmtest.exe"] = os.environ.get("SSM_TEST", "wlanjoin") + ".exe"
 
 
 def classic_wsini(raw):

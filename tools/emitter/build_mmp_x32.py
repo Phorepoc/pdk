@@ -199,6 +199,12 @@ if LP64:
                   if x86 or x not in ("-masm=intel", "-fcf-protection=none")]
     # no __cxa_atexit / guard runtime on Symbian; the hand-written exec stubs return through asm (no IPA guesses)
     BASE_FLAGS += ["-fno-use-cxa-atexit", "-fno-ipa-pure-const", "-fomit-frame-pointer"]
+    if not x86:
+        # the compiler's own headers (arm_neon.h: __ARM_NEON is always defined on AArch64) as the LAST fallback, as the
+        # 32-bit ARM build's symcc has them: -nostdinc keeps every libc and Symbian header in front of them
+        _ginc = subprocess.run([CC, "-print-file-name=include"], capture_output=True, text=True).stdout.strip()
+        if os.path.isdir(_ginc):
+            BASE_FLAGS += ["-idirafter", _ginc]
     BASE_DEFS = [A["cpu"] if d == "-D__CPU_X86" else d for d in BASE_DEFS]
     _overlay = os.path.join(OS_ROOT, "toolchain", "overlay")
     # (x32's order: the overlay, the x86 user runtime, then the kernel's: BASE_INCS[4:]) -- the shims after the overlay,
