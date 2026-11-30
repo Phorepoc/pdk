@@ -235,15 +235,6 @@ if LP64:
     IMG = IMG_OUT = os.path.join(BUILD, A["out"] + "img")
 
 
-def arch_list(comp: dict, name: str) -> list:
-    """A registry list that can differ per architecture: `archives` = x32_archives, `incs_first`; in the 64-bit builds
-    `lp64_<name>` replaces it when the entry has one (a layer's prebuilt libraries and their generated headers are built
-    per architecture: thirdparty/arm64, thirdparty/x64). "{arch}" in an entry is the architecture (arm64, x64, x32)."""
-    k = "x32_archives" if name == "archives" else name
-    v = comp.get("lp64_" + name) if LP64 and ("lp64_" + name) in comp else comp.get(k, [])
-    return [x.replace("{arch}", A["out"]) for x in v]
-
-
 def lp64_flags_view(flags: list) -> list:
     """Every include dir and force-included file of a compile line through the LP64 views (lp64_dir, lp64_source); casefix
     gets its LP64 copies in front. The registry build's compile line and openc_cflags.py's (a layer's own C build) both."""
@@ -669,8 +660,8 @@ def build(key: str) -> int:
     # (-iquote too: a quoted #include searches the mmp's USERINCLUDE -iquote dirs before any -I -- Open C's "sysif.h")
     # Every STL user takes the board's STLport configuration and symcpp.h (components.STLPORT_X32): an mmp that has
     # STLport on its include path and no incs_first of its own gets them here (the gallery and alf widgets had neither)
-    stl = not arch_list(comp, "incs_first") and any("stdapis/stlport" in p.replace("\\", "/").lower() for p in m.sysinc + m.userinc)
-    first = [x for p in (arch_list(comp, "incs_first") or (C.STLPORT_X32 if stl else []))
+    stl = not comp.get("incs_first") and any("stdapis/stlport" in p.replace("\\", "/").lower() for p in m.sysinc + m.userinc)
+    first = [x for p in (comp.get("incs_first") or (C.STLPORT_X32 if stl else []))
              for x in (f"-iquote{lp64_dir(pathres(p))}", f"-I{lp64_dir(pathres(p))}")]
     flags = (BASE_FLAGS + BASE_DEFS + [kind] + [f"-D{x}" for x in m.macros + comp.get("defs", []) + env_defs]
              + first + incs + BASE_INCS + user_sys
@@ -857,13 +848,12 @@ def build(key: str) -> int:
             return 1
         archives.append(a)
     # `x32_archives`: PREBUILT ar archives (repo-relative), linked like STATICLIBRARYs,
-    # built outside the registry. `lp64_archives`, when given, replaces them in the 64-bit builds (arch_keys)
-    _ak = "lp64_archives" if LP64 and "lp64_archives" in comp else "x32_archives"
-    for a in arch_list(comp, "archives"):
+    # built outside the registry
+    for a in comp.get("x32_archives", []):
         a = pathres(a)
         if not os.path.exists(a):
             # a prebuilt archive a layer's prepare recipe makes: without it the component cannot be what the registry says
-            print(f"  LINK FAIL {_ak}: {os.path.relpath(a, BUILD)} not built")
+            print(f"  LINK FAIL x32_archives: {os.path.relpath(a, BUILD)} not built")
             return 1
         archives.append(a)
 
