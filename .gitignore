@@ -2,6 +2,8 @@
 /phonelab.exe
 /ph
 /ph.exe
+/phe
+/phe.exe
 *.exe~
 .work/
 __pycache__/
