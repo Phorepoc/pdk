@@ -1,0 +1,26 @@
+# CPU-forced: the 32-bit ARM kernel + variant and the ARM EABI/RVCT runtime helpers
+ekern.exe
+kasyborg.dll
+drtaeabi.dll
+dfprvct2_2.dll
+drtrvct2_2.dll
+# not built for 64-bit yet
+adm.exe
+alfcontainerwidget.dll
+alfscrollbarwidget.dll
+alfviewwidget.dll
+alfwidgetfactory.dll
+libssl.dll
+libstdcppv5.dll
+mulcoverflowwidget.dll
+muldatamodel.dll
+mulsliderwidget.dll
+mulutility.dll
+pherec.exe
+phevdec.dll
+scppnwdl.dll
+sslresume.exe
+ssltest.exe
+ssmtest.exe
+stdnew.dll
+muldatamodelplugin.dll
