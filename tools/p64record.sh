@@ -22,6 +22,20 @@ shift 2
   seen=" "
   for d in "$@"; do
     [ -d "$d" ] || continue
+    if ! command -v git >/dev/null 2>&1; then	# (a toolchain image without git: HEAD from .git; changes unchecked)
+      [ -f "$d/.git/HEAD" ] || continue
+      h=$(cat "$d/.git/HEAD")
+      case "$h" in ref:\ *)
+        r=${h#ref: }
+        h=$(cat "$d/.git/$r" 2>/dev/null || awk -v r="$r" '$2==r{print $1}' "$d/.git/packed-refs" 2>/dev/null) ;;
+      esac
+      name=$(sed -n 's#^[[:space:]]*url = ##p' "$d/.git/config" 2>/dev/null | head -1 | sed 's#\.git$##; s#.*[/:]##')
+      name=${name:-$(basename "$(cd "$d" && pwd -P)")}
+      seen="$seen$name "
+      echo "repo $name $h"
+      echo "diff $name unchecked"
+      continue
+    fi
     g() { git -c safe.directory='*' -C "$d" "$@"; }
     g rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
     name=$(g remote get-url origin 2>/dev/null | sed 's#\.git$##; s#.*[/:]##')
