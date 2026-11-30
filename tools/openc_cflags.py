@@ -16,12 +16,15 @@ so the SYSTEMINCLUDE set (epoc32/include, stdapis, stdapis/sys, stdapis/openssl.
 Open C program's mmp gets. The C-driver transform (drop the C++-only switches, -std=..., C has no
 built-in wchar_t -> -Dwchar_t=unsigned short) is build_mmp_x32's own.
 
-    python3 openc_cflags.py [--std=gnu11] [--exe] [--arm]    -> one flag per line on stdout
+    python3 openc_cflags.py [--std=gnu11] [--exe] [--arm | --arch arm64|x64]    -> one flag per line on stdout
 
 --arm (or OPENC_ARCH=arm): the ARM line instead (emitter/build_mmp.py, for arm-none-eabi-gcc): toolchain/symcc's ARM
 flags/defines/includes + its prefix header, build_mmp.py's per-component
 switches (variant .hrh, __NO_CLASS_CONSTS__, the stdarg guards for a stdapis client, `-D__SOFTFP=`) and its
 `cdriver` transform. -nostdinc as on x32: every libc header comes from stdapis, none from newlib.
+
+--arch arm64|x64: the 64-bit (LP64) line, build_mmp_x32.py --arch's own (its compiler is that architecture's: the
+machine options, the LP64 type model and user runtime, every include dir through the LP64 views).
 """
 from __future__ import annotations
 
@@ -96,6 +99,8 @@ def main() -> int:
               if f not in ("-frtti", "-fno-rtti", "-fno-access-control", "-fno-threadsafe-statics",
                            "-fpermissive", "-fno-exceptions")]
     cflags = ["-x", "c"] + cflags + ["-Dwchar_t=unsigned short", "-D__wchar_t_defined"]
+    if B.LP64:
+        cflags = B.lp64_flags_view(cflags)
     print("\n".join(cflags))
     return 0
 

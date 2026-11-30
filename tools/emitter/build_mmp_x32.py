@@ -235,6 +235,35 @@ if LP64:
     IMG = IMG_OUT = os.path.join(BUILD, A["out"] + "img")
 
 
+def arch_list(comp: dict, name: str) -> list:
+    """A registry list that can differ per architecture: `archives` = x32_archives, `incs_first`; in the 64-bit builds
+    `lp64_<name>` replaces it when the entry has one (a layer's prebuilt libraries and their generated headers are built
+    per architecture: thirdparty/arm64, thirdparty/x64). "{arch}" in an entry is the architecture (arm64, x64, x32)."""
+    k = "x32_archives" if name == "archives" else name
+    v = comp.get("lp64_" + name) if LP64 and ("lp64_" + name) in comp else comp.get(k, [])
+    return [x.replace("{arch}", A["out"]) for x in v]
+
+
+def lp64_flags_view(flags: list) -> list:
+    """Every include dir and force-included file of a compile line through the LP64 views (lp64_dir, lp64_source); casefix
+    gets its LP64 copies in front. The registry build's compile line and openc_cflags.py's (a layer's own C build) both."""
+    out = []
+    for i, f in enumerate(flags):
+        prev = flags[i - 1] if i else ""
+        if f.startswith("-I") and len(f) > 2:
+            f = "-I" + lp64_dir(f[2:])
+        elif f.startswith("-iquote") and len(f) > 7:
+            f = "-iquote" + lp64_dir(f[7:])
+        elif prev in ("-I", "-iquote"):
+            f = lp64_dir(f)
+        elif prev == "-include":
+            f = lp64_source(f)
+        if f == CASEFIX and prev == "-idirafter":     # the LP64 copies of casefix's targets come first
+            out += [lp64_casefix(), "-idirafter"]
+        out.append(f)
+    return out
+
+
 def lp64_source(src: str) -> str:
     """A source in a directory that has LP64 copies (shims/lp64_eka for kernel/eka, shims/lp64_src for the rest of the
     Symbian source, shims/lp64_shims for core's own shims) compiles from that directory's view (lp64_dir), where the
@@ -640,8 +669,8 @@ def build(key: str) -> int:
     # (-iquote too: a quoted #include searches the mmp's USERINCLUDE -iquote dirs before any -I -- Open C's "sysif.h")
     # Every STL user takes the board's STLport configuration and symcpp.h (components.STLPORT_X32): an mmp that has
     # STLport on its include path and no incs_first of its own gets them here (the gallery and alf widgets had neither)
-    stl = not comp.get("incs_first") and any("stdapis/stlport" in p.replace("\\", "/").lower() for p in m.sysinc + m.userinc)
-    first = [x for p in (comp.get("incs_first") or (C.STLPORT_X32 if stl else []))
+    stl = not arch_list(comp, "incs_first") and any("stdapis/stlport" in p.replace("\\", "/").lower() for p in m.sysinc + m.userinc)
+    first = [x for p in (arch_list(comp, "incs_first") or (C.STLPORT_X32 if stl else []))
              for x in (f"-iquote{lp64_dir(pathres(p))}", f"-I{lp64_dir(pathres(p))}")]
     flags = (BASE_FLAGS + BASE_DEFS + [kind] + [f"-D{x}" for x in m.macros + comp.get("defs", []) + env_defs]
              + first + incs + BASE_INCS + user_sys
@@ -667,21 +696,7 @@ def build(key: str) -> int:
         _i += 1
     flags = _dedup
     if LP64:                            # every include dir and force-included file through the LP64 views
-        _out = []
-        for _i, _f in enumerate(flags):
-            _prev = flags[_i - 1] if _i else ""
-            if _f.startswith("-I") and len(_f) > 2:
-                _f = "-I" + lp64_dir(_f[2:])
-            elif _f.startswith("-iquote") and len(_f) > 7:
-                _f = "-iquote" + lp64_dir(_f[7:])
-            elif _prev in ("-I", "-iquote"):
-                _f = lp64_dir(_f)
-            elif _prev == "-include":
-                _f = lp64_source(_f)
-            if _f == CASEFIX and _prev == "-idirafter":     # the LP64 copies of casefix's targets come first
-                _out += [lp64_casefix(), "-idirafter"]
-            _out.append(_f)
-        flags = _out
+        flags = lp64_flags_view(flags)
     rt_flags = BASE_FLAGS + BASE_DEFS + [kind] + BASE_INCS + PRE
     # one needs a typeinfo slot in its vtable -> on for the mw/app layers + opt-in (`rtti`). The
     # runtime is the x32 libsupc++ () + toolchain/dll_rt/rtti_rt.cpp (its strcmp).
@@ -842,12 +857,13 @@ def build(key: str) -> int:
             return 1
         archives.append(a)
     # `x32_archives`: PREBUILT ar archives (repo-relative), linked like STATICLIBRARYs,
-    # built outside the registry
-    for a in comp.get("x32_archives", []):
+    # built outside the registry. `lp64_archives`, when given, replaces them in the 64-bit builds (arch_keys)
+    _ak = "lp64_archives" if LP64 and "lp64_archives" in comp else "x32_archives"
+    for a in arch_list(comp, "archives"):
         a = pathres(a)
         if not os.path.exists(a):
             # a prebuilt archive a layer's prepare recipe makes: without it the component cannot be what the registry says
-            print(f"  LINK FAIL x32_archives: {os.path.relpath(a, BUILD)} not built")
+            print(f"  LINK FAIL {_ak}: {os.path.relpath(a, BUILD)} not built")
             return 1
         archives.append(a)
 
