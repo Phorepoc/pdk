@@ -1,0 +1,38 @@
+#!/bin/bash
+# Copyright The Phorepoc Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# p64romfiles.sh -- a 64-bit ROM file list (PORF, p64rom.py) in one step, for a board recipe:
+#   1. the released 32-bit image's ROM (romls.py --extract): its file list and its data files
+#   2. this build's record (p64record.sh) in place of the release's resource\versions\build.txt
+#   3. the args (p64args.py: slot renames, NGA twins with P64_NGA=1)
+#   4. p64rom.py with the 64-bit images and the architecture's omit list (p64omit/<arch>.omit)
+#
+#   p64romfiles.sh OUT.bin
+#
+# Environment:
+#   P64_RELEASE       the released 32-bit image (a board's update .img or a PC ISO / phorepoc.elf)   (required)
+#   P64_IMAGES        the 64-bit image directory (the 64-bit component build's <arch>img)          (required)
+#   P64_ARCH          arm64 | x64                                                                   (required)
+#   P64_BOARD         the board's name in the record                                                (required)
+#   P64_NGA=1         the board's ROM is NGA
+#   P64_CHECKOUTS     the build's git checkouts, ':'-separated (pdk, core, the adaptations)
+#   PHOREPOC_RECORD_REPOS   further "repo <name> <commit>" lines (p64record.sh)
+#   P64_ROM_ARGS      further p64rom.py arguments (--builtin-device ...)
+#   P64_WORK          the work directory (default: OUT.bin's directory + /p64work)
+set -euo pipefail
+OUT=${1:?p64romfiles.sh OUT.bin}
+T="$(cd "$(dirname "$0")" && pwd)"
+: "${P64_RELEASE:?}" "${P64_IMAGES:?}" "${P64_ARCH:?}" "${P64_BOARD:?}"
+W="${P64_WORK:-$(dirname "$OUT")/p64work}"
+rm -rf "$W"; mkdir -p "$W/data"; rm -f "$OUT"
+python3 -I "$T/romls.py" "$P64_RELEASE" --extract "$W/data" --match '.*' > "$W/release.lst"
+[ -s "$W/release.lst" ] || { echo "p64romfiles: no ROM found in $P64_RELEASE" >&2; exit 1; }
+IFS=: read -r -a CO <<< "${P64_CHECKOUTS:-}"
+bash "$T/p64record.sh" "$W/build.txt" "$P64_BOARD" "${CO[@]}"
+python3 "$T/p64args.py" "$W/release.lst" "$W/data" "$W/rom.args" --record "$W/build.txt" --devices "$W/devices.txt" \
+  $([ "${P64_NGA:-0}" = 1 ] && echo --nga)
+# shellcheck disable=SC2086
+python3 "$T/p64rom.py" "$W/rom.args" "$OUT" --images "$P64_IMAGES" --omit "$T/p64omit/$P64_ARCH.omit" \
+  --list "$W/rom.lst" ${P64_ROM_ARGS:-} | grep -v ' omitted' || true
+[ -s "$OUT" ] || { echo "p64romfiles: no ROM file list written" >&2; exit 1; }
