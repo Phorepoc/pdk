@@ -211,6 +211,26 @@ def _stub_object(B, work: str, names: list[str]) -> str:
     return o
 
 
+def _typeinfo_object(B, work: str, names: list[str]) -> str:
+    """A hidden leaf __class_type_info {vptr, name} for every typeinfo no provider exports (the x32 link's rule)."""
+    s = os.path.join(work, "lp64_typeinfo.s")
+    with open(s, "w", newline="\n") as fh:
+        fh.write('\t.section .data.rel.ro.synth_typeinfo,"aw"\n\t.balign 8\n')
+        for i, n in enumerate(names):
+            # (vptr = the vtable's address point: past offset-to-top and the typeinfo slot, two 8-byte words)
+            fh.write(f"\t.globl {n}\n\t.hidden {n}\n{n}:\n\t.quad _ZTVN10__cxxabiv117__class_type_infoE+16\n"
+                     f"\t.quad .Ltin{i}\n")
+        fh.write('\t.section .rodata.synth_typeinfo_names,"a"\n')
+        for i, n in enumerate(names):
+            fh.write(f'.Ltin{i}:\n\t.asciz "{n[4:]}"\n')
+        fh.write('\t.section .note.GNU-stack,"",%progbits\n')
+    o = s + ".o"
+    r = _run([B.CC] + (["-m64"] if _x86(B) else []) + ["-c", s, "-o", o])
+    if r.returncode:
+        raise SystemExit("typeinfo object: " + r.stderr[-800:])
+    return o
+
+
 def _records(out: str, stubs=(), waiting=()) -> None:
     """The sidecars tools/stub_audit.py reads (as the x32 images'): <image>.meta (marks a component image) and
     <image>.linkstubs (every name the image calls that no provider exports: each is a local stub that panics), and
@@ -330,9 +350,26 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
             und = sorted(_syms(B, elf, "--undefined-only") - set(provided) - {""})
         else:
             WAITING.setdefault(key, set()).add(EH_RUNTIME)   # relink() once pheeh is built
+    # A typeinfo no provider exports (most providers are -fno-rtti, and no frozen .def lists one): a synthesized leaf
+    # __class_type_info, as the x32 link (build_mmp_x32.py). libsupc++ compares typeinfos by NAME, so a leaf with the right
+    # name matches; its vptr is the real __class_type_info vtable (euser's export), since dynamic_cast walks through it.
+    ti = [n for n in und if n.startswith("_ZTI")]
+    und = [n for n in und if not n.startswith("_ZTI")]
+    extra = []
+    if ti:
+        ctvt = "_ZTVN10__cxxabiv117__class_type_infoE"
+        if ctvt not in provided:
+            p = _provider(B, "euser")
+            if p and p not in provs:
+                provs.append(p)
+                provide(p)
+                inputs.append(p[1])
+        extra.append(_typeinfo_object(B, work, ti))
     if und:
         print(f"  {len(und)} link stubs (no provider exports them)")
-        ld([_stub_object(B, work, und)])
+        extra.append(_stub_object(B, work, und))
+    if extra:
+        ld(extra)
     defined = _syms(B, elf, "--defined-only")
     exports = _exports(B, key, comp, m, defined, work)
     by_dll = {}
