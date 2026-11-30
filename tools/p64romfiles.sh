@@ -32,7 +32,20 @@ IFS=: read -r -a CO <<< "${P64_CHECKOUTS:-}"
 bash "$T/p64record.sh" "$W/build.txt" "$P64_BOARD" "${CO[@]}"
 python3 "$T/p64args.py" "$W/release.lst" "$W/data" "$W/rom.args" --record "$W/build.txt" --devices "$W/devices.txt" \
   $([ "${P64_NGA:-0}" = 1 ] && echo --nga)
+# the release's built-in devices, by the ids make_phorepoc_rom.sh gives them (the kernel's board hook supplies each
+# factory; surfacemanagerdriver.ldd only in an NGA ROM)
+DEV=()
+while read -r d; do
+  [ -n "$d" ] || continue
+  case "${d##*\\}" in
+    enet.ldd) id=ldd:1 ;; ethernet.pdd) id=pdd:2 ;; esoundsc.ldd) id=ldd:3 ;; soundsc.pdd) id=pdd:4 ;;
+    ecamerasc.ldd) id=ldd:5 ;; camerasc.pdd) id=pdd:6 ;; sgdevice.ldd) id=ldd:7 ;; pipelib.ldd) id=ldd:8 ;;
+    surfacemanagerdriver.ldd) id=ldd:9 ;;
+    *) echo "p64romfiles: built-in device $d has no id" >&2; exit 1 ;;
+  esac
+  DEV+=(--builtin-device "$d=$id")
+done < "$W/devices.txt"
 # shellcheck disable=SC2086
 python3 "$T/p64rom.py" "$W/rom.args" "$OUT" --images "$P64_IMAGES" --omit "$T/p64omit/$P64_ARCH.omit" \
-  --list "$W/rom.lst" ${P64_ROM_ARGS:-} | grep -v ' omitted' || true
+  --list "$W/rom.lst" "${DEV[@]}" ${P64_ROM_ARGS:-} | grep -v ' omitted' || true
 [ -s "$OUT" ] || { echo "p64romfiles: no ROM file list written" >&2; exit 1; }
