@@ -341,18 +341,43 @@ class _BaseMmp:
 
 def _hal_tables(B, work: str) -> list[str]:
     """hal_values.cpp + hal_config.cpp from the board's hal/values.hda and hal/config.hcf (os/board/hal of the merged
-    os/ tree; a core build without a board: the 2010 template variant's), by the 2010 generator halcfg.pl."""
+    os/ tree; a board with only config_extra.hcf: syborg's tables plus those lines, as the 32-bit HAL; a core build
+    without a board: the 2010 template variant's), by the 2010 generator halcfg.pl."""
+    import re
     hal = os.path.join(B.KHS, "halservices", "hal")
     board = os.path.join(B.OS_ROOT, "board", "hal")
-    if not os.path.isfile(os.path.join(board, "values.hda")):
-        board = os.path.join(B.KHS, "bsptemplate", "asspandvariant", "template_variant", "hal")
+    extra = os.path.join(board, "config_extra.hcf")
+    if os.path.isfile(os.path.join(board, "values.hda")):
+        base = board
+    elif os.path.isfile(extra):
+        from paths import SYMBIAN
+        base = os.path.join(SYMBIAN, "symbian-2010", "oss.FCL.sf.adapt.Qemu", "baseport", "syborg", "hal")
+    else:
+        base = os.path.join(B.KHS, "bsptemplate", "asspandvariant", "template_variant", "hal")
+    # config.hcf + the board's config_extra.hcf, by build_hal_device.py's rule: a line for an attribute the base already
+    # names replaces that line (halcfg.pl takes each attribute once), any other line is added
+    with open(os.path.join(base, "config.hcf"), encoding="latin-1") as f:
+        hcf = f.read().replace("\r\n", "\n").rstrip("\n") + "\n"
+    if base != board and os.path.isfile(extra):
+        with open(extra, encoding="latin-1") as f:
+            for line in f.read().splitlines():
+                m = re.match(r"\s*(E\w+)\s*=", line)
+                if m and re.search(r"(?m)^\s*" + m.group(1) + r"\s*=.*$", hcf):
+                    hcf = re.sub(r"(?m)^\s*" + m.group(1) + r"\s*=.*$", lambda _m: line, hcf)
+                elif line.strip():
+                    hcf += line + "\n"
+    os.makedirs(work, exist_ok=True)
+    merged = os.path.join(work, "config.hcf")
+    if not os.path.isfile(merged) or open(merged, encoding="latin-1").read() != hcf:
+        with open(merged, "w", encoding="latin-1", newline="\n") as f:
+            f.write(hcf)
     out = []
-    for opt, src, name in (([], "values.hda", "hal_values.cpp"), (["-x"], "config.hcf", "hal_config.cpp")):
+    for opt, src, name in (([], os.path.join(base, "values.hda"), "hal_values.cpp"), (["-x"], merged, "hal_config.cpp")):
         dst = os.path.join(work, name)
         r = _run(["perl", os.path.join(hal, "halcfg.pl"), *opt, os.path.join(hal, "inc", "hal_data.h"),
-                  os.path.join(board, src), dst + ".new"])
+                  src, dst + ".new"])
         if r.returncode:
-            raise SystemExit(f"halcfg.pl {src}: {(r.stdout + r.stderr)[-600:]}")
+            raise SystemExit(f"halcfg.pl {os.path.basename(src)}: {(r.stdout + r.stderr)[-600:]}")
         # unchanged content keeps the file (and so the object's cache key) as it was
         if not os.path.isfile(dst) or open(dst, "rb").read() != open(dst + ".new", "rb").read():
             os.replace(dst + ".new", dst)
