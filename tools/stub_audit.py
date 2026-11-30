@@ -197,7 +197,8 @@ def check_dropped(arch, core=False):
     allow, reasons = load_dropped()
     try:
         now = registry_drops(arch)
-        both = now | registry_drops("arm" if arch == "x32" else "x32")
+        # (a line holds while ANY architecture drops it: the 64-bit arches share x32's rules, so arm's drops count too)
+        both = now | registry_drops("arm") | registry_drops("x32")
     except Exception as e:          # the registry did not load: the audit cannot see the drops
         print(f"stub_audit: cannot read the registry's dropped sources: {e}")
         return 1
