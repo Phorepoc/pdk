@@ -514,6 +514,11 @@ def build_base(B, key: str) -> int:
             srcs.append(B.lp64_source(p))
     if key == "hal":
         srcs += _hal_tables(B, work)
+        # + the board's own handler TUs (board/hal/*.cpp: a handler its config.hcf names that userhal.cpp lacks, e.g. the
+        # PC board's GetDisplayNumberOfScreens), as the 32-bit HAL (core os/toolchain/x32/hal_census_x32.sh)
+        board = os.path.join(B.OS_ROOT, "board", "hal")
+        if os.path.isdir(board):
+            srcs += [B.lp64_source(os.path.join(board, f)) for f in sorted(os.listdir(board)) if f.endswith(".cpp")]
     print(f"=== {key}: {b['rom']} ({m.targettype}) -> {b['rom']}   [{len(srcs)} sources]")
     fs = os.path.join(B.KHS, *_FS.split("/"))
     quote = [os.path.join(fs, d) for d in ("inc", "sfile", "sfsrv", "ftrace")]
