@@ -643,7 +643,10 @@ def build(key: str) -> int:
              # which e32def.h then drops because we build without C++ exceptions
              + ["-include", MMP.variant_for(m.path)] + PRE + env_incs
              + portable_flags(comp.get("flags", []))
-             + comp.get("x32_flags", []) + (C.STLPORT_X32_FLAGS if stl else []))
+             + comp.get("x32_flags", []) + (C.STLPORT_X32_FLAGS if stl else [])
+             # `lp64_flags`: the 64-bit builds only (arm64, x64) -- e.g. the Open C headers for an ARM board component the
+             # 32-bit ARM build compiles with the compiler's own <stdint.h>, which the 64-bit builds do not read
+             + (comp.get("lp64_flags", []) if LP64 else []))
     # PHOREPOC_QT48=1: components_s4 copies x32_flags into flags too (ARM shares them) -> a repeated "-include X" pair; unguarded headers
     # (symcpp.h: std::nothrow_t) then redefine. Keep the first of each force-include.
     _seen, _dedup, _i = set(), [], 0
