@@ -13,7 +13,7 @@ release's bytes; images are named by the 64-bit image p64rom.py takes for them (
   * --nga (a board whose ROM is NGA): the NGA twins under the plain names (x32_rom_args.py NGA_TWINS: rom_as);
   * estart.exe = e32strt.exe (the SSM ROM's);
   * without --nga (a classic ROM), the standard render-stage plug-in 2001b70b (its registration from --plugins) in
-    place of the NGA release's 10286378.
+    place of the NGA release's 10286378, and a wsini with the log lines only (no screen modes, no startup line).
 The release's 124-byte sys/bin .ldd/.pdd entries are its built-in devices: left out, listed in --devices (the kernel
 links those). --record replaces the release's resource/versions/build.txt with this build's (p64record.sh). Path case
 comes from --case (the 32-bit recipe's args) where it names the path, else the listing's lower case.
@@ -80,6 +80,11 @@ def main():
             out += ["--xip", z + "=" + src]
             continue
         data = os.path.join(a.extract, p)
+        if not a.nga and p == "system/data/wsini.ini":
+            # a classic ROM: the classic window server's wsini is the log lines only. The NGA release's screen modes
+            # (SCR_ROTATION2 90) need a screen driver offering 90 degrees, which the HAL's single mode does not.
+            data = os.path.join(os.path.dirname(os.path.abspath(a.out)), "wsini_classic.ini")
+            open(data, "wb").write("﻿logenable 1\r\nlog rd\r\n".encode("utf-16-le"))
         if a.record and p == "resource/versions/build.txt":
             data, record_done = a.record, True
         out += ["--data", z + "=" + data]
