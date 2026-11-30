@@ -13,7 +13,8 @@ release's bytes; images are named by the 64-bit image p64rom.py takes for them (
   * --nga (a board whose ROM is NGA): the NGA twins under the plain names (x32_rom_args.py NGA_TWINS: rom_as);
   * estart.exe = e32strt.exe (the SSM ROM's);
   * without --nga (a classic ROM), the standard render-stage plug-in 2001b70b (its registration from --plugins) in
-    place of the NGA release's 10286378, and a wsini with the log lines only (no screen modes, no startup line).
+    place of the NGA release's 10286378, a wsini with the log lines only (no screen modes, no startup line), and no
+    ECOM registrations of the ALF server's plug-ins (alf*.rsc, tfxsrvplugin.rsc: there is no ALF server).
 The release's 124-byte sys/bin .ldd/.pdd entries are its built-in devices: left out, listed in --devices (the kernel
 links those). --record replaces the release's resource/versions/build.txt with this build's (p64record.sh). Path case
 comes from --case (the 32-bit recipe's args) where it names the path, else the listing's lower case.
@@ -30,6 +31,12 @@ NGA_TWINS = {"wserv.exe": "wserv_nga.exe", "ws32.dll": "ws32_nga.dll", "wsgraphi
 CLASSIC_STAGE = ("10286378", "2001b70b")
 # the GUI ROM's text-shell slots (x32_rom_args.py TEXT_SHELL)
 SLOTS = {"ewsrv.exe": "wserv.exe", "econs.dll": "econswserv.dll", "estart.exe": "e32strt.exe"}
+
+
+def is_alf_plugin(leaf):
+    """an ECOM registration whose implementation needs the ALF server (NGA only)"""
+    n = leaf.lower()
+    return n.endswith(".rsc") and (n.startswith("alf") or n == "tfxsrvplugin.rsc")
 
 
 def key(z):
@@ -78,6 +85,11 @@ def main():
             if a.nga:
                 src = NGA_TWINS.get(src, src)
             out += ["--xip", z + "=" + src]
+            continue
+        if not a.nga and p.startswith("resource/plugins/") and is_alf_plugin(leaf):
+            # a classic ROM has no ALF server: its ECOM plug-ins (the transition server tfxsrvplugin, the alf*
+            # render stage / widgets / hints) stay unregistered. Their ALF client calls are link stubs
+            # (User::Invariant): the skin server's merge loads tfxsrvplugin and panics USER 0 in its Connect
             continue
         data = os.path.join(a.extract, p)
         if not a.nga and p == "system/data/wsini.ini":
