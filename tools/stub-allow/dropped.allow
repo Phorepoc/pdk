@@ -113,6 +113,7 @@ D1 libwfc wfccontext.c
 D1 libwfc wfcscene.c
 D13 licenseetsy cmmmockmesshandler.cpp
 D1 lockapp lockappappui.cpp
+D1 mcsplugin mcsplugindata.cpp
 D12 mcssathandler mcssathandler.cpp
 D2 metadatautility metadataparserra.cpp
 D1 mmfaudiotonecontroller mmfaudiotonecontroller.cpp
