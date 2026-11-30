@@ -37,6 +37,7 @@ python3 "$T/p64args.py" "$W/release.lst" "$W/data" "$W/rom.args" --record "$W/bu
 DEV=()
 while read -r d; do
   [ -n "$d" ] || continue
+  if grep -qixF "${d##*\\}" "$T/p64omit/$P64_ARCH.omit"; then echo "p64romfiles: built-in device $d left out (omit list)"; continue; fi
   case "${d##*\\}" in
     enet.ldd) id=ldd:1 ;; ethernet.pdd) id=pdd:2 ;; esoundsc.ldd) id=ldd:3 ;; soundsc.pdd) id=pdd:4 ;;
     ecamerasc.ldd) id=ldd:5 ;; camerasc.pdd) id=pdd:6 ;; sgdevice.ldd) id=ldd:7 ;; pipelib.ldd) id=ldd:8 ;;

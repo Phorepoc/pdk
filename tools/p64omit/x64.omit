@@ -2,3 +2,8 @@
 libssl.dll
 sslresume.exe
 ssltest.exe
+# built-in devices the x64 kernel does not link yet (its board hook supplies ids 1-4 only)
+ecamerasc.ldd
+camerasc.pdd
+sgdevice.ldd
+pipelib.ldd
