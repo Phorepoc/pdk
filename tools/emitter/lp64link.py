@@ -48,7 +48,10 @@ BASE = {
                   libs=["euser", "hal"], defs=[]),
     "efile": dict(rom="efile.exe", exe=True, uid2=0x1000008D, uid3=0x100039E3, def_=_FS + "/eabi/efileu.def",
                   libs=["euser", "efsrv", "hal"], defs=["-DSYMBIAN_DISTINCT_LOCALE_MODEL"],
-                  stack=0x5000, heap=(0x1000, 0x800000)),
+                  stack=0x5000, heap=(0x1000, 0x800000),
+                  # the loader's answer for a driver built into the kernel (efile.tus: ldr_builtin_devices.cpp, as
+                  # build_efile_exe.py links the 32-bit one): LoadLogicalDevice of it = KErrAlreadyExists
+                  wraps=["_ZN8E32Image11LoadCodeSegERK7RLdrReq"]),
 }
 BASE_ORDER = ["euser", "hal", "efsrv", "efile"]       # providers first: what a bulk build links before the registry's
 
@@ -217,8 +220,8 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
     gxx = _tool(B, "g++")
     # the soname is the image name: an importer's DT_NEEDED is then "euser.dll", not this build tree's path
     base = [gxx, *_ld_flags(B), f"-Wl,-soname,{rom}", f"-Wl,-e,{entry}", f"-Wl,-u,{entry}"] + \
-        (["-Wl,--gc-sections"] if m.is_exe else [])
-    grp = ["-Wl,--start-group", *archives, "-Wl,--end-group"] if archives else []
+        (["-Wl,--gc-sections"] if m.is_exe else []) + comp.get("ldflags", [])
+    grp =["-Wl,--start-group", *archives, "-Wl,--end-group"] if archives else []
     inputs = [entry_o] + objs + rt_objs + grp + [e for _, e, _ in provs]
 
     def ld(extra):
@@ -405,7 +408,8 @@ def build_base(B, key: str) -> int:
     for line in open(os.path.join(B.OS_ROOT, "toolchain", "user64", key + ".tus")):
         t = line.split("#")[0].strip()
         if t:
-            p = os.path.join(B.KHS, t)
+            # "os:<path>" = a file of the merged os/ tree (the 32-bit build's own additions), else the kernelhwsrv checkout
+            p = os.path.join(B.OS_ROOT, t[3:]) if t.startswith("os:") else os.path.join(B.KHS, t)
             if not os.path.isfile(p):
                 raise SystemExit(f"{key}.tus: {t} does not exist")
             srcs.append(B.lp64_source(p))
@@ -445,6 +449,7 @@ def build_base(B, key: str) -> int:
     comp = {"def": os.path.join(B.KHS, *b["def_"].split("/"))}
     if m.is_exe:
         comp.update(stack=b["stack"], heap_max=b["heap"][1])
+    comp["ldflags"] = [f"-Wl,--wrap={w}" for w in b.get("wraps", [])]
     return link(B, key, comp, m, b["rom"], work, objs, [], b["uid2"], b["uid3"], flags, rt_flags, False)
 
 
