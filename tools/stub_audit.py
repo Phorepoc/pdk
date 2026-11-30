@@ -290,7 +290,7 @@ def cmd_check(arch, rom_args, core=False):
     if gone:
         bad += 1
         print(f"stub_audit: {len(gone)} allowlist line(s) no image needs any more -- delete them from stub-allow/{arch}.allow:")
-        for image, n in gone[:60]:
+        for image, n in gone:          # (all of them: the list to delete, whole)
             print(f"  {allow[(image, n)]} {image} {n}")
     unknown = sorted({rid for rid in allow.values() if rid not in reasons
                       or ("lp64" in reasons[rid][3] and arch not in LP64_ARCHES)})
