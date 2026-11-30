@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+# Copyright The Phorepoc Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+"""p64args.py -- the p64rom.py args file of a 64-bit ROM whose file list is a released 32-bit ROM's.
+
+    p64args.py <romls list> <extract dir> <out.args> [--case <recipe args>] [--nga] [--record <build.txt>]
+               [--devices <out>]
+
+<romls list> and <extract dir> are romls.py's listing and --extract of the released 32-bit ROM. Data files keep the
+release's bytes; images are named by the 64-bit image p64rom.py takes for them (its source leaf name):
+  * the GUI ROM's slots: EWSRV.EXE = wserv.exe (the graphical window server, not the text one) and ECONS.DLL =
+    econswserv.dll (x32_rom_args.py TEXT_SHELL);
+  * --nga (a board whose ROM is NGA): the NGA twins under the plain names (x32_rom_args.py NGA_TWINS: rom_as);
+  * estart.exe = e32strt.exe (the SSM ROM's).
+The release's 124-byte sys/bin .ldd/.pdd entries are its built-in devices: left out, listed in --devices (the kernel
+links those). --record replaces the release's resource/versions/build.txt with this build's (p64record.sh). Path case
+comes from --case (the 32-bit recipe's args) where it names the path, else the listing's lower case.
+"""
+import argparse
+import os
+
+# x32_rom_args.py NGA_TWINS -> the twin image the NGA ROM stages under the plain name (registry rom= / rom_as=)
+NGA_TWINS = {"wserv.exe": "wserv_nga.exe", "ws32.dll": "ws32_nga.dll", "wsgraphicdrawer.dll": "wsgraphicdrawer_nga.dll",
+             "remotegc.dll": "remotegc_nga.dll", "sgresource.dll": "sgresource_nga.dll",
+             "surfaceupdateclient.dll": "surfaceupdateclient_nga.dll", "bitgdi.dll": "bitgdi_nga.dll"}
+# the GUI ROM's text-shell slots (x32_rom_args.py TEXT_SHELL)
+SLOTS = {"ewsrv.exe": "wserv.exe", "econs.dll": "econswserv.dll", "estart.exe": "e32strt.exe"}
+
+
+def key(z):
+    return z.replace("\\", "/").lower()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("listing")
+    ap.add_argument("extract")
+    ap.add_argument("out")
+    ap.add_argument("--case")
+    ap.add_argument("--nga", action="store_true")
+    ap.add_argument("--record")
+    ap.add_argument("--devices")
+    a = ap.parse_args()
+    case = {}
+    if a.case:
+        lines = open(a.case, encoding="utf-8").read().split("\n")
+        for i, l in enumerate(lines[:-1]):
+            if l in ("--data", "--xip"):
+                z = lines[i + 1].split("=", 1)[0]
+                case[key(z)] = z
+    out, devs, nd, record_done = [], [], 0, False
+    for l in open(a.listing, encoding="utf-8"):
+        if not l.strip():
+            continue
+        p, size = l.rstrip("\n").split("\t")
+        z = case.get(p, p.replace("/", "\\"))
+        leaf = p.split("/")[-1]
+        if p.startswith("sys/bin/") and leaf.endswith((".ldd", ".pdd")) and int(size) == 124:
+            devs.append(z)
+            continue
+        if p.startswith("sys/bin/"):
+            src = SLOTS.get(leaf, leaf)
+            if a.nga:
+                src = NGA_TWINS.get(src, src)
+            out += ["--xip", z + "=" + src]
+            continue
+        data = os.path.join(a.extract, p)
+        if a.record and p == "resource/versions/build.txt":
+            data, record_done = a.record, True
+        out += ["--data", z + "=" + data]
+        nd += 1
+    if a.record and not record_done:
+        out += ["--data", "resource\\versions\\build.txt=" + a.record]
+    open(a.out, "w", newline="\n").write("\n".join(out) + "\n")
+    if a.devices:
+        open(a.devices, "w", newline="\n").write("\n".join(devs) + "\n")
+    print("p64args: %d images, %d data files, %d built-in devices%s" % (
+        len(out) // 2 - nd, nd, len(devs), " (NGA twins)" if a.nga else ""))
+
+
+if __name__ == "__main__":
+    main()
