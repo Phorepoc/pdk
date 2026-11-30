@@ -69,9 +69,9 @@ runs:
         conf="${{ inputs.board_conf }}"
         case "$conf" in board*.conf) ;; *) echo "board_conf: a board*.conf file name, not '$conf'"; exit 1;; esac
         [ -f "caller/$conf" ] || { echo "no $conf in ${{ github.repository }} (and no arch given)"; exit 1; }
-        NAME= ARCH= REPOS= RELEASE=; . "caller/$conf"
+        NAME= ARCH= REPOS= RELEASE= NOLAYER=; . "caller/$conf"
         [ -n "$NAME" ] && [ -n "$ARCH" ] || { echo "board.conf: NAME and ARCH are required"; exit 1; }
-        { echo "list=pdk core $REPOS"; echo "board=$NAME"; echo "arch=$ARCH"; echo "release=$RELEASE"; } >> "$GITHUB_OUTPUT"
+        { echo "list=pdk core $REPOS"; echo "board=$NAME"; echo "arch=$ARCH"; echo "release=$RELEASE"; echo "nolayer=$NOLAYER"; } >> "$GITHUB_OUTPUT"
         # its layer is board-$NAME: a per-arch board file names its own board (<board>-arm64), so the layers stay apart
         if [ "$conf" != board.conf ]; then
           base=$(sed -n 's/^NAME=//p' caller/board.conf 2>/dev/null)
@@ -150,7 +150,9 @@ runs:
           echo "PHOREPOC_SYMBIAN=$PWD/core/symbian"
           echo "PHOREPOC_BUILD=$PWD/build"
           echo "PHOREPOC_ARCH=${{ steps.repos.outputs.arch }}"
-          echo "PHOREPOC_ADAPTATIONS=$(for r in ${{ steps.repos.outputs.list }}; do case $r in pdk|core) ;; *) printf '%s:' "$PWD/$r" ;; esac; done | sed 's/:$//')"
+          # a board file's NOLAYER: repositories checked out for their recipes and files only, no layer of the build
+          # (the 64-bit boards: the kernel repositories and the 32-bit board's own repository)
+          echo "PHOREPOC_ADAPTATIONS=$(for r in ${{ steps.repos.outputs.list }}; do case " pdk core ${{ steps.repos.outputs.nolayer }} " in *" $r "*) ;; *) printf '%s:' "$PWD/$r" ;; esac; done | sed 's/:$//')"
           echo "OWNER=$(echo '${{ github.repository_owner }}' | tr A-Z a-z)"
         } >> "$GITHUB_ENV"
         mkdir -p build
