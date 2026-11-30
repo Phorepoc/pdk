@@ -11,8 +11,6 @@ What a user of the first Phorepoc images should know. The device releases link h
   Oddball and Sparkle.
 - **No web browser in the image yet**: the stock BrowserNG is not included; a browser comes later as its own package.
 - **No camera support.**
-- The kernel reports a wrong nanokernel tick period through the HAL (`ENanoTickPeriod` = 10000); apps that time
-  themselves from it run at the wrong pace.
 
 ## PC (virtual machines)
 
