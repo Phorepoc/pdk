@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import glob
 import os
+import re
 import shutil
 import subprocess
 
@@ -241,7 +242,25 @@ def _pack(B, key, comp, m, rom, elf, entry, exports, imports, uid2, uid3, work, 
     return 0
 
 
-def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags, ehdll) -> int:
+def _def_names(path: str) -> list[str]:
+    """the export names of a Symbian .def (`name @ n ...`; ABSENT entries are skipped)"""
+    out = []
+    for l in open(path, encoding="utf-8", errors="replace"):
+        p = l.split()
+        if len(p) >= 3 and p[1] == "@" and "ABSENT" not in p:
+            out.append(p[0])
+    return out
+
+
+# The C++ exception runtime: pheeh.dll (os/src/pheeh: libgcc_eh + libsupc++'s ABI half), the process's one unwinder.
+EH_RUNTIME = "pheeh"
+EH_NAMES = re.compile(r"^(__cxa_\w+|_Unwind_\w+|__gxx_personality_v0|_ZSt9terminatev|_ZSt10unexpectedv|"
+                      r"_ZSt13set_terminatePFvvE|_ZSt14set_unexpectedPFvvE|_ZSt18uncaught_exceptionv|"
+                      r"_ZSt19uncaught_exceptionsv|_ZTISt9exception|_ZTVSt9exception|_ZNSt9exceptionD\w+|"
+                      r"_ZTISt13bad_exception|_ZTVSt13bad_exception|_ZNKSt9exception4whatEv)$")
+
+
+def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags, ehdll, sys_archives=()) -> int:
     entry_src, rt = runtime(B, m, comp, uid3)
     entry_o = os.path.join(work, "rt_entry.o")
     rt_objs = [os.path.join(work, "rt_" + os.path.basename(s) + ".o") for s, _ in rt]
@@ -262,10 +281,13 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
     else:
         WAITING.pop(key, None)
     provided = {}
-    for rom_p, _elf, lst in provs:
-        for n in P64.read_def(lst):
+
+    def provide(p):
+        for n in P64.read_def(p[2]):
             if n != "-":
-                provided.setdefault(n, rom_p)
+                provided.setdefault(n, p[0])
+    for p in provs:
+        provide(p)
     elf = os.path.join(work, key + ".elf")
     gxx = _tool(B, "g++")
     # the soname is the image name: an importer's DT_NEEDED is then "euser.dll", not this build tree's path
@@ -273,16 +295,40 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
     soname = (B.C.COMPONENTS.get(key) or {}).get("rom_as") or rom if key in _twins(B).values() else rom
     base = [gxx, *_ld_flags(B), f"-Wl,-soname,{soname}", f"-Wl,-e,{entry}", f"-Wl,-u,{entry}"] + \
         (["-Wl,--gc-sections"] if m.is_exe else []) + comp.get("ldflags", [])
+    # x32_sys_archives (pheeh: the architecture's libgcc_eh.a + libsupc++.a): every name its .def exports is pulled in
+    force = []
+    if sys_archives:
+        names = _def_names(os.path.join(B.MMP.BASE, comp["def"])) if "def" in comp else []
+        archives = list(archives) + list(sys_archives)
+        force = ["-Wl,-u," + n for n in names]
+    # an image that throws or catches (eh, or a reference to the exception runtime): its .eh_frame_hdr is the exception
+    # descriptor of its P64 image (p64image.py), which the kernel hands pheeh's _dl_find_object
+    if ehdll or sys_archives:
+        base.append("-Wl,--eh-frame-hdr")
     grp =["-Wl,--start-group", *archives, "-Wl,--end-group"] if archives else []
     inputs = [entry_o] + objs + rt_objs + grp + [e for _, e, _ in provs]
 
     def ld(extra):
-        r = _run(base + inputs + extra + ["-lgcc", "-o", elf])
+        r = _run(base + force + inputs + extra + ["-lgcc", "-o", elf])
         if r.returncode:
             print(r.stderr[-3000:])
             raise SystemExit(f"{key}: link failed")
     ld([])
     und = sorted(_syms(B, elf, "--undefined-only") - set(provided) - {""})
+    # The exception runtime is imported from pheeh.dll whatever the mmp's LIBRARY list says (the 32-bit ARM build takes
+    # it from the compiler's runtime DLLs, x32 adds pheeh.lib for eh=True): any reference to it links against pheeh
+    if key != EH_RUNTIME and any(EH_NAMES.match(n) for n in und):
+        p = _provider(B, EH_RUNTIME)
+        if p:
+            provs.append(p)
+            provide(p)
+            inputs.append(p[1])
+            if "-Wl,--eh-frame-hdr" not in base:
+                base.append("-Wl,--eh-frame-hdr")
+            ld([])
+            und = sorted(_syms(B, elf, "--undefined-only") - set(provided) - {""})
+        else:
+            WAITING.setdefault(key, set()).add(EH_RUNTIME)   # relink() once pheeh is built
     if und:
         print(f"  {len(und)} link stubs (no provider exports them)")
         ld([_stub_object(B, work, und)])

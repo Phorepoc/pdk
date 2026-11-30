@@ -713,7 +713,12 @@ def build(key: str) -> int:
     # when it attaches. Needs typeinfo that carries the real vptr, so rtti is forced on.
     # (arm64: cxx_eh -- the 32-bit ARM build's option for a DLL whose own code throws and catches, the Alf widgets
     # and Photos -- takes this same path; x86 keeps eh= only)
-    ehdll = bool(comp.get("eh") or (LP64 and A["cpu"] != "-D__CPU_X86" and comp.get("cxx_eh"))) and not m.is_exe
+    ehcode = bool(comp.get("eh") or (LP64 and A["cpu"] != "-D__CPU_X86" and comp.get("cxx_eh")))
+    ehdll = ehcode and not m.is_exe
+    # (LP64: an EXE that throws compiles the same way -- nothing registers frames there, the unwinder finds every
+    # image's .eh_frame_hdr through its P64 exception descriptor; x32 EXEs keep their own route)
+    if LP64 and ehcode:
+        ehdll = True
     rtti = comp.get("rtti", MMP.variant_for(m.path) == MMP.S60_VARIANT_HRH) or ehdll
     if ehdll:
         flags = [f for f in flags if f != "-fno-exceptions"] + ["-fexceptions"]
@@ -805,9 +810,23 @@ def build(key: str) -> int:
         jobs = jobs[:len(objs)]
     # `x32_sys_archives`: toolchain archives (by file name, found with gcc -print-file-name) linked into this component. With
     # eh they are copied with .eh_frame renamed like the objects (pheeh.dll: libgcc_eh.a, libsupc++.a)
+    # (LP64: the exception runtime's libgcc_eh.a / libsupc++.a are built from the compiler's GCC source in the images'
+    # large code model, once per build tree -- the distribution's are small-model, see tools/toolchain/build_ehrt_lp64.sh;
+    # any other archive is the architecture compiler's own)
     sys_archives = []
     for an in comp.get("x32_sys_archives", []):
-        src_a = run(["gcc", "-mx32", f"-print-file-name={an}"]).stdout.strip()
+        if LP64 and an in ("libgcc_eh.a", "libsupc++.a"):
+            ehrt = os.path.join(BUILD, "ehrt-" + ARCH)
+            if not all(os.path.isfile(os.path.join(ehrt, a)) for a in ("libgcc_eh.a", "libsupc++.a")):
+                r = run(["bash", os.path.join(HERE, "..", "toolchain", "build_ehrt_lp64.sh"), ARCH, ehrt])
+                print("  " + (r.stdout.strip().splitlines() or ["build_ehrt_lp64: no output"])[-1])
+                if r.returncode:
+                    print(r.stderr[-2000:])
+                    return 1
+            src_a = os.path.join(ehrt, an)
+        else:
+            cc_a = ([CC] + (["-m64"] if A["cpu"] == "-D__CPU_X86" else [])) if LP64 else ["gcc", "-mx32"]
+            src_a = run(cc_a + [f"-print-file-name={an}"]).stdout.strip()
         dst_a = os.path.join(work, "sys_" + an)
         shutil.copyfile(src_a, dst_a)
         if ehdll and EH_RENAME_ON:
@@ -877,7 +896,7 @@ def build(key: str) -> int:
     if LP64:                            # the 64-bit back end: link -shared against the providers' ELFs, a 64-bit image
         import lp64link
         return lp64link.link(sys.modules[__name__], key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags,
-                             ehdll)
+                             ehdll, sys_archives)
 
     # --- exports ------------------------------------------------------------------------------
     defp = (MMP.nocase(os.path.join(MMP.BASE, comp["def"])) or os.path.join(MMP.BASE, comp["def"])) if "def" in comp else m.def_path()
