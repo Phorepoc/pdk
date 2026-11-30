@@ -53,6 +53,10 @@ else
   : > "$OUT/inc/md-unwind-support.h"; CFG="$S/libgcc/config/i386"
 fi
 cp "$S/libgcc/gthr-posix.h" "$OUT/inc/gthr-default.h"
+# libsupc++'s SystemTap probes (unwind-cxx.h, when the compiler's libstdc++ was configured with <sys/sdt.h>, as x86-64
+# hosts are): no probes on Symbian, so the macro is empty
+mkdir -p "$OUT/inc/sys"
+printf '#ifndef PHE_SDT_H\n#define PHE_SDT_H\n#define STAP_PROBE2(provider, name, arg1, arg2) do { } while (0)\n#endif\n' > "$OUT/inc/sys/sdt.h"
 F="-O2 -fno-pic -mcmodel=large $M -fno-stack-protector -fexceptions"
 for f in unwind-dw2 unwind-dw2-fde-dip unwind-c; do
   ${TC}gcc -c $F -fbuilding-libgcc -DIN_LIBGCC2 -DIN_GCC -DHAVE_CC_TLS -I "$OUT/inc" -I "$S/libgcc" -I "$CFG" -I "$P" \
