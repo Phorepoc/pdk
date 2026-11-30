@@ -866,7 +866,7 @@ def build(key: str) -> int:
         a = static_archive(key)
         if os.path.exists(a):
             os.remove(a)
-        r = run(["ar", "rcs", a, *objs])
+        r = run([A["prefix"] + "ar", "rcs", a, *objs])
         if r.returncode:
             print(r.stderr[-2000:])
             return 1
