@@ -22,6 +22,8 @@
 #   P64_ROM_ARGS      further p64rom.py arguments (--builtin-device ...)
 #   P64_WORK          the work directory (default: OUT.bin's directory + /p64work)
 set -euo pipefail
+# a failing step names itself (a tool that exits without a message would otherwise leave only the exit status)
+trap 'echo "p64romfiles: line $LINENO: \"$BASH_COMMAND\" failed (exit $?)" >&2' ERR
 OUT=${1:?p64romfiles.sh OUT.bin}
 T="$(cd "$(dirname "$0")" && pwd)"
 : "${P64_RELEASE:?}" "${P64_IMAGES:?}" "${P64_ARCH:?}" "${P64_BOARD:?}"
