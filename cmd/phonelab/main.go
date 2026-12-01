@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"time"
 
 	"github.com/Phorepoc/pdk/frontend/mcp"
@@ -46,6 +47,11 @@ func main() {
 		}
 		defer f.Close()
 		log.SetOutput(f)
+		// a crash's panic and goroutine trace go to stderr, which the windowless build does not have: into the log too
+		// (a service that dies mid-push and is restarted by its task otherwise leaves no trace)
+		if err := debug.SetCrashOutput(f, debug.CrashOptions{}); err != nil {
+			log.Printf("crash output: %v", err)
+		}
 	}
 
 	cfg, err := config.Load(*cfgPath)
