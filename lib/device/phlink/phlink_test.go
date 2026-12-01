@@ -50,6 +50,11 @@ func TestClassify(t *testing.T) {
 	if !d.BootStart("[EKERN] _E32Startup reached HwInit0 -- x") || d.BootStart("[EKERN] KernelMain entered") {
 		t.Fatal("BootStart")
 	}
+	// the 64-bit kernel's first line starts a boot too; its later [aboot] lines do not
+	if !d.BootStart("[aboot] Phorepoc AArch64 LP64 ekern bootstrap (EL2) -- flexible memory model, VMSAv8-64") ||
+		d.BootStart("  [aboot] RAM base = 0x0000000040000000") {
+		t.Fatal("BootStart arm64")
+	}
 	if ev := d.Classify("[ctor] TDfc done"); len(ev) != 0 {
 		t.Fatalf("noise classified: %+v", ev)
 	}

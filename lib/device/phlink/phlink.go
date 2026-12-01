@@ -121,7 +121,8 @@ func baseOps() []device.OpSpec {
 }
 
 var (
-	reBoot     = regexp.MustCompile(`_E32Startup reached HwInit0`)
+	// the first line of a boot: the 32-bit bootstrap's, or the 64-bit kernel bootstrap's banner
+	reBoot     = regexp.MustCompile(`_E32Startup reached HwInit0|\[aboot\] Phorepoc AArch64 .* bootstrap`)
 	reSlot     = regexp.MustCompile(`\[EKERN\]\[slot\] running slot ([AB])\b(.*)`)
 	reUpload   = regexp.MustCompile(`phlink: UPLOAD (OK|FAILED) len=([0-9a-fA-F]+) sum=([0-9a-fA-F]+)`)
 	reUpProg   = regexp.MustCompile(`phlink: upload ([0-9a-fA-F]{8})$`)
