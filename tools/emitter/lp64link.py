@@ -365,9 +365,19 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
                 provide(p)
                 inputs.append(p[1])
         extra.append(_typeinfo_object(B, work, ti))
+    # a DLL serves every frozen .def ordinal it does not build with __unimpl_export (a call panics), as the x32 build
+    # does: an importer of such an ordinal loads, where an empty entry stops the loader (P64Import, EP64ErrImports)
+    stubs = und + ([] if m.is_exe else ["__unimpl_export"])
+    if not m.is_exe and "_ZN4User9InvariantEv" not in provided and key != "euser":
+        p = _provider(B, "euser")
+        if p and p not in provs:
+            provs.append(p)
+            provide(p)
+            inputs.append(p[1])
     if und:
         print(f"  {len(und)} link stubs (no provider exports them)")
-        extra.append(_stub_object(B, work, und))
+    if stubs:
+        extra.append(_stub_object(B, work, stubs))
     if extra:
         ld(extra)
     defined = _syms(B, elf, "--defined-only")

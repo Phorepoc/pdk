@@ -223,8 +223,8 @@ def build(elf_path, exports=(), entry_sym=None, exe=False, uid2=0, uid3=0, impor
     code += b"\0" * (text_len - len(code))
     exp_vals = []
     for name in exports:
-        if name == "-":         # an absent ordinal (frozen .def slot this build does not provide): entry 0
-            exp_vals.append(None)
+        if name == "-":         # an absent ordinal (frozen .def slot this build does not provide): the image's
+            exp_vals.append(syms.get("__unimpl_export"))    # unimplemented-export stub (lp64link), else entry 0
             continue
         if name not in syms:
             raise SystemExit("export %s: no such symbol" % name)
