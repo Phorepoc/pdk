@@ -30,6 +30,9 @@ import e32image as E32  # noqa: E402
 X32 = os.path.join(BUILD, "x32img")
 ARM_IMG = os.path.join(BUILD, "arm", "img")
 X32_S4 = os.path.join(BUILD, "qt48", "x32img")
+# 64-bit builds (build_mmp_x32.py --arch arm64|x64): P64 images, the same header fields as an E32Image (UID3 @8, caps @0x88,
+# header CRC @0x14); loaded from an install drive by the 64-bit loader's RAM path
+LP64_ARCH = os.environ.get("PHOREPOC_ARCH") if os.environ.get("PHOREPOC_ARCH") in ("arm64", "x64") else None
 try:
     S4_KEYS = set(__import__("components_s4").COMPONENTS) if os.environ.get("PHOREPOC_S4") == "1" else set()
 except ImportError:
@@ -52,8 +55,8 @@ def component_files(keys, arm, sis=True):
             continue    # a static library (qtmain.lib) is built for the package's executables to link: nothing to install
         rom = C.rom_name(key, m.targettype)
         # the Symbian^4 set (components_s4, Qt 4.8) builds into its own root: BUILD/qt48/x32img
-        d = X32_S4 if (not arm and key in S4_KEYS) else (ARM_IMG if arm else X32)
-        if not arm and not comp.get("sis"):
+        d = os.path.join(BUILD, LP64_ARCH + "img") if LP64_ARCH else (X32_S4 if (not arm and key in S4_KEYS) else (ARM_IMG if arm else X32))
+        if not arm and not LP64_ARCH and not comp.get("sis"):
             # without sis=True the image keeps its %rip->static displacements for the ROM prelinker only: loaded from RAM, its
             # first write to a static lands next to the code (build_mmp_x32.py KX32PcRelRelocType)
             sys.exit(f"make_sis: {key} has no sis=True in its registry entry: its x32 image cannot be loaded from RAM")
