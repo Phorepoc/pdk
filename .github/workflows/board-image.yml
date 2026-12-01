@@ -184,12 +184,22 @@ jobs:
         id: pcache
         run: sh pdk/tools/ci/prepare_cache.sh || true
 
+      # (actions/cache unpacks as the runner user: build/ is root's since the layer step, so it could not make
+      # build/mesa-build -- "Cannot mkdir: Permission denied" -- on the first run that found a saved entry)
+      - name: Let the cache write into the tree
+        if: steps.pcache.outputs.key != ''
+        run: sudo chown "$(id -u):$(id -g)" build
+
       - name: Restore it
         if: steps.pcache.outputs.key != ''
         uses: actions/cache@v4
         with:
           path: ${{ steps.pcache.outputs.paths }}
           key: ${{ steps.pcache.outputs.key }}
+
+      - name: The tree back to root (the toolchain container's user)
+        if: steps.pcache.outputs.key != ''
+        run: sudo chown -R 0:0 build
 
       - name: The repositories' prepare recipes (recipes/prepare.sh)
         run: |
