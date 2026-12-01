@@ -3,9 +3,9 @@
 
 r"""addon -- an add-on archive: built components that are added to an image that was built without them.
 
-    addon.py pack <component>... --arch arm|x32 [--name NAME] [--out NAME-ARCH-addon.tar.gz]
+    addon.py pack <component>... --arch arm|x32|arm64|x64 [--name NAME] [--out NAME-ARCH-addon.tar.gz]
     addon.py info <archive>
-    addon.py rom-args --arch arm|x32 --into DIR <archive>...      (the ROM recipe calls this: -O addon=<archive>,...)
+    addon.py rom-args --arch arm|x32|arm64|x64 --into DIR <archive>...      (the ROM recipe calls this: -O addon=<archive>,...)
 
 pack takes the files a component carries in an image -- the built binary, its registration resource, the registry's
 `rom_data` lines and the resource step's manifest, the same set tools/make_sis.py packages (make_sis.component_files) --
@@ -129,11 +129,17 @@ def add(tf, name, data):
     tf.addfile(ti, io.BytesIO(data))
 
 
+ARCHES = ["arm", "x32", "arm64", "x64"]
+LP64_ARCHES = ("arm64", "x64")
+
+
 def pack(a):
     a.name = a.name or a.keys[0]
     a.out = a.out or os.path.join(os.environ.get("PHOREPOC_BUILD", "build"), "addon", f"{a.name}-{a.arch}-addon.tar.gz")
     sys.path.insert(0, HERE)
     import make_sis
+    # the 64-bit images come from <build>/<arch>img, whatever PHOREPOC_ARCH says
+    make_sis.LP64_ARCH = a.arch if a.arch in LP64_ARCHES else None
     files, _, _ = make_sis.component_files(a.keys, a.arch == "arm", sis=False)
     entries = {}
     for data, target, _caps in files:
@@ -194,7 +200,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("pack")
     p.add_argument("keys", nargs="+", help="components (the registry's keys)")
-    p.add_argument("--arch", required=True, choices=["arm", "x32"])
+    p.add_argument("--arch", required=True, choices=ARCHES)
     p.add_argument("--name", help="the add-on's name (default: the first component)")
     p.add_argument("--out", help="the archive (default: $PHOREPOC_BUILD/addon/<name>-<arch>-addon.tar.gz)")
     p.set_defaults(fn=pack)
@@ -202,7 +208,7 @@ def main():
     p.add_argument("archive")
     p.set_defaults(fn=info)
     p = sub.add_parser("rom-args")
-    p.add_argument("--arch", required=True, choices=["arm", "x32"])
+    p.add_argument("--arch", required=True, choices=ARCHES)
     p.add_argument("--into", required=True)
     p.add_argument("archives", nargs="+")
     p.set_defaults(fn=rom_args)

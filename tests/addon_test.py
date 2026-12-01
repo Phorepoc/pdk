@@ -64,6 +64,13 @@ for z, host in pairs.items():
 # another architecture is refused
 r = run("rom-args", "--arch", "x32", "--into", os.path.join(tmp, "into2"), a1)
 assert r.returncode != 0 and "built for arm" in r.stderr, r.stderr
+# the 64-bit architectures: an x64 archive unpacks for an x64 image, and an arm one is refused there
+a3 = os.path.join(tmp, "c.tar.gz")
+ad.write_archive(a3, "demo", "x64", files)
+r = run("rom-args", "--arch", "x64", "--into", os.path.join(tmp, "into64"), a3)
+assert r.returncode == 0 and "demo (x64)" in r.stderr, r.stderr
+r = run("rom-args", "--arch", "x64", "--into", os.path.join(tmp, "into64b"), a1)
+assert r.returncode != 0 and "built for arm" in r.stderr, r.stderr
 
 
 def archive(manifest_files, members):
