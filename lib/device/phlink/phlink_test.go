@@ -59,3 +59,22 @@ func TestClassify(t *testing.T) {
 		t.Fatalf("noise classified: %+v", ev)
 	}
 }
+
+// the golden boot replays the previous slot B run's SD log: its first line and slot line belong to that run
+func TestReplayStartsNoBoot(t *testing.T) {
+	var d Driver
+	if !d.BootStart("[EKERN] _E32Startup reached HwInit0 -- from-source kernel is running!") {
+		t.Fatal("the golden boot's own first line must start a boot")
+	}
+	d.BootStart("[EKERN][slot] ===== replay begins")
+	if d.BootStart("[aboot] Phorepoc AArch64 kernel bootstrap") {
+		t.Fatal("a replayed first line started a boot")
+	}
+	if ev := d.Classify("[EKERN][slot] running slot B (one-shot boot)"); len(ev) != 0 {
+		t.Fatalf("a replayed slot line gave events %v", ev)
+	}
+	d.BootStart("[EKERN][slot] ===== replay ends")
+	if !d.BootStart("[aboot] Phorepoc AArch64 kernel bootstrap") {
+		t.Fatal("a first line after the replay must start a boot")
+	}
+}

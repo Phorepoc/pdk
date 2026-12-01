@@ -40,7 +40,14 @@ const SlotBMax = 1024 << 20
 type Driver struct {
 	live liveState
 	scr  screenState
+	// inside the golden boot's replay of the previous slot B run's SD log: those lines are the earlier boot's, so its
+	// first line and its slot line must not start a boot or set this one's slot
+	replay   atomic.Bool
+	replayAt atomic.Int64 // when it began (unix ms): a replay is a burst of seconds; one with no end line after
+	// replayMax is over (the board reset mid-replay), so the next boot's first line counts again
 }
+
+const replayMax = 60 * time.Second
 
 // screenState is what the phone's log says about the display, for the touch op: a tap on a blanked screen wakes it
 // (the lights controller consumes the pointer down, so the app sees a stray up), and in landscape the OS pixel space
@@ -139,7 +146,30 @@ var (
 	rePoke = regexp.MustCompile(`phlink: W ([0-9a-fA-F]{8}) = ([0-9a-fA-F]{8})`)
 )
 
-func (*Driver) BootStart(line string) bool { return reBoot.MatchString(line) }
+var (
+	reReplayBegin = regexp.MustCompile(`\[EKERN\]\[slot\] ===== replay begins`)
+	reReplayEnd   = regexp.MustCompile(`\[EKERN\]\[slot\] ===== replay ends`)
+)
+
+// BootStart runs first for every line (then Classify): it also follows the replay window, so a replayed first line
+// starts no boot.
+func (d *Driver) BootStart(line string) bool {
+	if d.replay.Load() && time.Since(time.UnixMilli(d.replayAt.Load())) > replayMax {
+		d.replay.Store(false) // (no end line: the board reset mid-replay)
+	}
+	switch {
+	case reReplayBegin.MatchString(line):
+		d.replayAt.Store(time.Now().UnixMilli())
+		d.replay.Store(true)
+	case reReplayEnd.MatchString(line):
+		d.replay.Store(false)
+	case d.replay.Load():
+		return false
+	case reBoot.MatchString(line):
+		return true
+	}
+	return false
+}
 
 func hexU(s string) uint64 { v, _ := strconv.ParseUint(s, 16, 64); return v }
 
@@ -148,6 +178,8 @@ func (d *Driver) Classify(line string) []device.Event {
 	var ev []device.Event
 	add := func(kind string, data map[string]any) { ev = append(ev, device.Event{Kind: kind, Data: data}) }
 	switch {
+	case d.replay.Load() && (reBoot.MatchString(line) || reSlot.MatchString(line)):
+		// (the replayed slot B run's own lines: not this boot's start or slot)
 	case reBoot.MatchString(line):
 		add("boot.start", nil)
 	case reSlot.MatchString(line):
