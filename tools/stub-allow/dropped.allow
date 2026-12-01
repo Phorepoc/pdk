@@ -11,6 +11,7 @@ D1 alfappservercore alfbridge.cpp
 D1 alfappservercore alfscreen.cpp
 D1 alfappservercore alfstreamerbridge.cpp
 D1 alfappservercore alfstreamerserver.cpp
+D1 centralrepositorysrv shrepos.cpp
 D10 alfclient *
 D10 alfdecoderserverclient *
 D1 alfdecoderserverclient_real alfdecoderserverclient.cpp
