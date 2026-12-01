@@ -9,7 +9,7 @@ rules; its arch table supplies the compiler and machine options). This module do
   * runtime(): the objects linked into every image -- the arch's DLL / EXE entry point (core os/toolchain/<arch>, or the
     x86 family's x32/x64user on x64), the image's own operator new/delete (gcchelp.cpp) and, for a DLL, the real
     Dll::Tls / Dll::FileName (up_dll_tls.cpp, up_dll_file.cpp);
-  * link(): an ET_DYN (-shared, lp64_init.ld) against the providers' ELFs, so every reference into another DLL is a
+  * link(): an ET_DYN (-shared, lp64_image.ld) against the providers' ELFs, so every reference into another DLL is a
     dynamic relocation; p64image.py turns those into imports by ordinal. A LIBRARY with no provider built gets a stub
     per symbol (a call panics, as x32's link stubs);
   * the export list: the DLL's EABI .def order plus its frozen LP64 additions (lp64_def.py; the additions lists live
@@ -74,7 +74,7 @@ def _tool(B, name: str) -> str:
 
 
 def _ld_flags(B) -> list[str]:
-    return (["-m64"] if _x86(B) else []) + LF + ["-Wl,-T," + os.path.join(B.HERE, "lp64_init.ld")]
+    return (["-m64"] if _x86(B) else []) + LF + ["-Wl,-T," + os.path.join(B.HERE, "lp64_image.ld")]
 
 
 def runtime(B, m, comp, uid3: int = 0):

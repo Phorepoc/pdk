@@ -115,6 +115,10 @@ class Elf64:
 
 def layout(elf):
     loads = elf.loads()
+    # lp64_image.ld: a third, read-only load after the data holds the dynamic linking tables (read here from the
+    # ELF, not part of the image)
+    if len(loads) == 3 and loads[2][1] == 4 and loads[2][3] >= loads[1][3] + loads[1][6]:
+        loads = loads[:2]
     if len(loads) != 2 or loads[0][3] != 0 or not (loads[0][1] & 1) or not (loads[1][1] & 2):
         raise SystemExit("need exactly [RX @0, RW] PT_LOADs (link -shared -z noseparate-code); got %r"
                          % [(hex(p[3]), p[1]) for p in loads])
@@ -173,7 +177,7 @@ def build(elf_path, exports=(), entry_sym=None, exe=False, uid2=0, uid3=0, impor
         if data_base <= addr <= data_end:
             return "data"
         if code_end <= addr < data_base:
-            # the inter-segment gap: GNU ld drops an EMPTY .init_array but still places lp64_init.ld's
+            # the inter-segment gap: GNU ld drops an EMPTY .init_array but still places lp64_image.ld's
             # __init_array_start/__init_array_end there (both equal; the entry code only compares them). Data-relative.
             return "data"
         raise SystemExit("relocated value 0x%x outside the image" % addr)
