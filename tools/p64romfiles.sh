@@ -31,6 +31,8 @@ W="${P64_WORK:-$(dirname "$OUT")/p64work}"
 rm -rf "$W"; mkdir -p "$W/data"; rm -f "$OUT"
 python3 -I "$T/romls.py" "$P64_RELEASE" --extract "$W/data" --match '.*' > "$W/release.lst"
 [ -s "$W/release.lst" ] || { echo "p64romfiles: no ROM found in $P64_RELEASE" >&2; exit 1; }
+# the device identity says this image's architecture, core and release, not the 32-bit release's (Catalogue reads it)
+python3 -I "$T/p64device.py" "$W/data" "$P64_ARCH"
 IFS=: read -r -a CO <<< "${P64_CHECKOUTS:-}"
 bash "$T/p64record.sh" "$W/build.txt" "$P64_BOARD" "${CO[@]}"
 python3 "$T/p64args.py" "$W/release.lst" "$W/data" "$W/rom.args" --record "$W/build.txt" --devices "$W/devices.txt" \
