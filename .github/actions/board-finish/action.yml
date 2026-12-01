@@ -57,6 +57,10 @@ inputs:
     description: "an architecture being brought up: failed components and the ISA gate are reported, not fatal"
     required: false
     default: "false"
+  release_artifact:
+    description: "the name of the release-files artifact (board-image.yml release_artifact)"
+    required: false
+    default: release-files
 runs:
   using: composite
   steps:
@@ -251,7 +255,7 @@ runs:
     - uses: actions/upload-artifact@v4
       if: inputs.images == 'true' && inputs.core_arch == '' && inputs.version != ''
       with:
-        name: release-files
+        name: ${{ inputs.release_artifact }}
         path: |
           out/
           notes.md

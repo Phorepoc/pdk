@@ -85,6 +85,10 @@ on:
         description: "Name the file that made each object rebuild (OBJCACHE_EXPLAIN=1; makes the build tree larger): for a test run"
         type: boolean
         default: false
+      release_artifact:
+        description: "The name of the release-files artifact (a version build): another name lets a second image job of the same run (the 64-bit build of a board) hand over its files beside the first"
+        type: string
+        default: release-files
       build_env:
         description: "A test variant: KEY=VALUE pairs set for the image build (MODEM=1 ...); never with a version"
         type: string
@@ -242,6 +246,7 @@ jobs:
           board_layer: ${{ inputs.board_layer }}
           manifest: ${{ inputs.manifest }}
           allow_failures: ${{ inputs.allow_failures }}
+          release_artifact: ${{ inputs.release_artifact }}
 
   compile:
     needs: prepare
@@ -330,3 +335,4 @@ jobs:
           board_layer: ${{ inputs.board_layer }}
           manifest: ${{ inputs.manifest }}
           allow_failures: ${{ inputs.allow_failures }}
+          release_artifact: ${{ inputs.release_artifact }}
