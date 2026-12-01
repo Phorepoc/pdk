@@ -83,6 +83,7 @@ D1 hitchcock huidisplay.cpp
 D1 hitchcock huienv.cpp
 D1 hitchcock huifxeffectparser.cpp
 D1 hitchcock huirosterimpl.cpp
+D1 hnmetadatamodel hnsimplecondition.cpp
 D1 hnmetadatamodel hnxmlmodelprovider.cpp
 D1 huirenderpluginvg huivg10canvasrenderbuffer.cpp
 D1 huirenderpluginvg huivg10renderplugin.cpp
