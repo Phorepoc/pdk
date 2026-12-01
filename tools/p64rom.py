@@ -148,8 +148,31 @@ def collect(pairs, image_dirs, secondary, omit=frozenset(), omitted=None):
     return ents
 
 
+def empty_exports(data):
+    """The ordinals whose export entry is 0 (an absent .def slot with no stub): the kernel's resolver refuses an import
+    of one (P64Import, EP64ErrImports) as it does a missing DLL."""
+    at, n = struct.unpack_from("<II", data, 0x58)
+    return {o + 1 for o in range(n) if at and not struct.unpack_from("<Q", data, at + 8 * o)[0]}
+
+
+def imported_ordinals(data):
+    """{dll leaf: set of ordinals} a P64 image imports."""
+    refs, p = struct.unpack_from("<I", data, 0x54)[0], struct.unpack_from("<I", data, 0x6C)[0] + 4
+    out = {}
+    for _ in range(refs):
+        nl = struct.unpack_from("<I", data, p)[0]
+        name = data[p + 4:p + 4 + nl].decode("latin-1").lower()
+        p += 4 + ((nl + 3) & ~3)
+        n = struct.unpack_from("<I", data, p)[0]
+        out.setdefault(name, set()).update(struct.unpack_from("<I", data, p + 4 + 8 * k + 4)[0] for k in range(n))
+        p += 4 + 8 * n
+    return out
+
+
 def unresolved(ents):
-    exports = {leaf(rom): p64_info(data)[0] for rom, kind, _, data in ents if kind in (KIND_EXE, KIND_DLL)}
+    images = {leaf(rom): data for rom, kind, _, data in ents if kind in (KIND_EXE, KIND_DLL)}
+    exports = {k: p64_info(d)[0] for k, d in images.items()}
+    empty = {}
     errors = []
     for rom, kind, _, data in ents:
         if kind not in (KIND_EXE, KIND_DLL):
@@ -159,6 +182,14 @@ def unresolved(ents):
                 errors.append("%s imports %s, which is not in the ROM" % (rom, dll))
             elif top > exports[dll]:
                 errors.append("%s imports ordinal %d of %s, which exports %d" % (rom, top, dll, exports[dll]))
+        for dll, ords in imported_ordinals(data).items():
+            if dll in images:
+                if dll not in empty:
+                    empty[dll] = empty_exports(images[dll])
+                bad = sorted(ords & empty[dll])
+                if bad:
+                    errors.append("%s imports ordinal(s) %s of %s, whose export entry is empty"
+                                  % (rom, ",".join(map(str, bad[:12])) + (",..." if len(bad) > 12 else ""), dll))
     return errors
 
 

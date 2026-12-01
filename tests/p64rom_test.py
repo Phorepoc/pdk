@@ -3,7 +3,7 @@
 #
 # Checks the 64-bit ROM file list packer (tools/p64rom.py) on synthetic P64 headers: a complete set packs (the 64-bit
 # image replaces the listed 32-bit one, the secondary is flagged, a duplicate entry is kept once), and every
-# unresolved import (a missing DLL, an ordinal past the export count) and every missing 64-bit image FAILS the pack
+# unresolved import (a missing DLL, an ordinal past the export count, an empty export entry) and every missing 64-bit image FAILS the pack
 # with all problems named. Run: python3 pdk/tests/p64rom_test.py
 import os
 import struct
@@ -83,6 +83,14 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as d:   # a listed image with no 64-bit build
         args, img = setup(d, [("euser.dll", [1])], with_bafl=False)
         assert fails([args, os.path.join(d, "rom.bin"), "--images", img])
+    # an import of an ordinal whose export entry is empty (an absent .def slot without the unimplemented stub)
+    dll = bytearray(image(False, 2, []))
+    struct.pack_into("<I", dll, 0x58, len(dll))
+    dll += struct.pack("<QQ", 0x1000, 0)
+    for ords, bad in (([1], False), ([1, 2], True)):
+        errs = p64rom.unresolved([(r"sys\bin\x.dll", p64rom.KIND_DLL, 0, bytes(dll)),
+                                  (r"sys\bin\a.exe", p64rom.KIND_EXE, 0, image(True, 0, [("x.dll", ords)]))])
+        assert (errs == [r"sys\bin\a.exe imports ordinal(s) 2 of x.dll, whose export entry is empty"]) if bad else not errs, errs
     print("p64rom_test: ok")
     return 0
 
