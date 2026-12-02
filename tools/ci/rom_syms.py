@@ -1,5 +1,5 @@
 # Copyright The Phorepoc Authors
-# SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 
 """rom_syms -- the ROM's symbol export, for PhoneLab (fault addresses, hotspots, thread dumps).
 
