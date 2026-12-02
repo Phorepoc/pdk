@@ -82,7 +82,8 @@ _INC_PATH = re.compile(r"^(\s*#\s*include\s*[<\"])([^>\"]*)", re.M)
 def _preprocess(path, extra_defs=(), markers=False):
     # the mmp is read as the ARMV5 line (MARM, EABI ... are defined): PHOREPOC_X32 lets an mmp pick x32-only paths
     # (pheffmpeg: its FFmpeg media set's include dir)
-    extra_defs = tuple(extra_defs) + ("-DPHOREPOC_X32",)
+    # the 64-bit builds also define PHOREPOC_LP64 and PHOREPOC_ARM64 / PHOREPOC_X64 (codecpack's per-architecture media sets)
+    extra_defs = tuple(extra_defs) + ("-DPHOREPOC_X32",) + (("-DPHOREPOC_LP64", "-DPHOREPOC_" + ARCH.upper()) if LP64 else ())
     text = open(path, errors="replace").read()
     if not _BSLASH_INC.search(text):
         return _pp(path, extra_defs, markers=markers)
