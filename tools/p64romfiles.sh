@@ -33,6 +33,10 @@ python3 -I "$T/romls.py" "$P64_RELEASE" --extract "$W/data" --match '.*' > "$W/r
 [ -s "$W/release.lst" ] || { echo "p64romfiles: no ROM found in $P64_RELEASE" >&2; exit 1; }
 # the device identity says this image's architecture, core and release, not the 32-bit release's (Catalogue reads it)
 python3 -I "$T/p64device.py" "$W/data" "$P64_ARCH"
+# the version *#0000# shows names this image's architecture, not the 32-bit release's
+for sw in "$W"/data/resource/versions/sw.txt "$W"/data/RESOURCE/VERSIONS/SW.TXT; do
+  [ -f "$sw" ] && python3 -I "$T/sw_version.py" --retag "$sw" --arch "$P64_ARCH" >/dev/null
+done
 IFS=: read -r -a CO <<< "${P64_CHECKOUTS:-}"
 # every layer of the build is in the record, as in the 32-bit image's (the phone's image gate compares the record with
 # the board's lock): the board recipe names the kernel side, PHOREPOC_ADAPTATIONS holds the rest
