@@ -18,6 +18,7 @@ shift 2
 {
   echo "PHOREPOC-BUILD v1"
   echo "board $board"
+  [ -z "${P64_ARCH:-}" ] || echo "arch $P64_ARCH"
   echo "date $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   seen=" "
   for d in "$@"; do

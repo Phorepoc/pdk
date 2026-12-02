@@ -251,7 +251,7 @@ if [ -n "${BOOT:-}" ]; then
   # the language list: UTF-16LE with a BOM, "01,d" (English, default)
   printf '\377\3760\0001\000,\000d\000\r\000\n\000' > "$BUILD/rom/languages.txt"
   # one software version per ROM build: apparc drops its C: app-list cache when it changes
-  python3 "$([ -f "$BOARDDIR/sw_version.py" ] && echo "$BOARDDIR" || echo "$TOOLS")/sw_version.py" "$BUILD/rom/sw.txt" >/dev/null
+  python3 "$([ -f "$BOARDDIR/sw_version.py" ] && echo "$BOARDDIR" || echo "$TOOLS")/sw_version.py" "$BUILD/rom/sw.txt" --arch "${ROM_ARCH:-x32}" >/dev/null
   # the model name (UTF-16LE + BOM, one line): the Phone app's *#0000# appends it to the version and shows an error note
   # without it. The board's os/board/model (one line of text), else "Phorepoc".
   MODEL_NAME=$( { head -1 "$BOARDDIR/model" 2>/dev/null || true; } | tr -d '\r')
@@ -266,6 +266,7 @@ if [ -n "${BOOT:-}" ]; then
   {
     echo "PHOREPOC-BUILD v1"
     echo "board ${PHOREPOC_BOARD:-?}"
+    echo "arch ${ROM_ARCH:-x32}"
     echo "date $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     PDKD="$(cd "${PHOREPOC_PDK:-$TOOLS/..}" && pwd)"
     seen=" "
