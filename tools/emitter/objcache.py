@@ -19,7 +19,8 @@ whatever the clock says, and an object is never reused when a byte it was made f
 
 What the rule does not see is what make does not see either: a NEW file that would now be found earlier on the include
 path than the header the object was made from. The include directories under the OS tree are merged from several
-repositories (paths.py `osview`), so the key lists the files a layer other than core adds to them.
+repositories (paths.py `osview`), so the key lists the files a layer other than core adds to them. The LP64 shim directories
+(shims/lp64_inc, BUILD/lp64-view-<arch>) exist to shadow headers, so the key lists every file in them.
 
 Environment: OBJCACHE_EXPLAIN=1 stores the per-file list in the key file as well, and a rebuild then names the first
 file that changed (otherwise only the kind of change is known).
@@ -45,6 +46,9 @@ EXPLAIN = os.environ.get("OBJCACHE_EXPLAIN") == "1"
 _ADAPT_NAMES = [n for n in os.environ.get("PHOREPOC_ADAPTATION_NAMES", "").split(":") if n]
 _ADAPT_OS = re.compile(r"/adapt/\d+/os(?=[/=]|$)")
 _ADAPT = re.compile(r"/adapt/(\d+)(?=[/=]|$)")
+# the include directories that exist to shadow headers (build_mmp_x32.py: the LP64 copies, shims/lp64_inc and the
+# per-architecture views BUILD/lp64-view-<arch>): a NEW file in one replaces a header an object was made from
+_SHADOW = re.compile(r"/toolchain/shims/lp64_inc(/|$)|/lp64-view-[^/]+(/|$)")
 
 
 def _build() -> str:
@@ -113,6 +117,15 @@ def _added_files(dirs: list) -> str:
     out = []
     for d in dirs:
         d = os.path.normpath(d)
+        if _SHADOW.search(d.replace(os.sep, "/")):                              # an LP64 shim directory: every file in it shadows another
+            if d not in _ADDED:
+                names = []
+                if os.path.isdir(d):
+                    for root, _dirs, fs in os.walk(d):
+                        names += [os.path.relpath(os.path.join(root, n), d) for n in fs]
+                _ADDED[d] = "shadow:" + "\n".join(sorted(names))
+            out.append(_ADDED[d])
+            continue
         if not (norm(d) + "/").startswith("/os/"):        # (only the merged OS tree has files of several layers)
             continue
         if d not in _ADDED:
