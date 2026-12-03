@@ -51,6 +51,11 @@ _PC_REL_OR_MARKER = frozenset({
 # (2 = R_ARM_ABS32 but R_X86_64_PC32), so the tables are per machine.
 EM_ARM = 40
 EM_X86_64 = 62
+EM_386 = 3              # i686 (IA-32): REL records, the addend in the section bytes as on ARM
+R_386_NONE = 0
+R_386_32 = 1            # absolute 32-bit
+R_386_PC32 = 2
+R_386_PLT32 = 4         # a call through the PLT: in a static link, a plain PC-relative call
 R_X86_64_NONE = 0
 R_X86_64_PC32 = 2
 R_X86_64_PLT32 = 4
@@ -60,10 +65,12 @@ R_X86_64_PC64 = 24
 _ABS32_BY_MACHINE = {
     EM_ARM: frozenset({R_ARM_ABS32, R_ARM_TARGET1}),
     EM_X86_64: frozenset({R_X86_64_32, R_X86_64_32S}),
+    EM_386: frozenset({R_386_32}),
 }
 _PC_REL_BY_MACHINE = {
     EM_ARM: _PC_REL_OR_MARKER,
     EM_X86_64: frozenset({R_X86_64_NONE, R_X86_64_PC32, R_X86_64_PLT32, R_X86_64_PC64}),
+    EM_386: frozenset({R_386_NONE, R_386_PC32, R_386_PLT32}),
 }
 
 # GOT-relative loads from PIC-built archive members (libgcc, libstdc++ pieces). A static non-PIC link relaxes every one of
@@ -176,7 +183,7 @@ class Elf32:
          self.e_phnum, self.e_shentsize, self.e_shnum,
          self.e_shstrndx) = struct.unpack_from("<HHIIIIIHHHHHH", blob, 16)
         if self.e_machine not in _ABS32_BY_MACHINE:
-            raise ValueError(f"not ARM or x86-64/x32 (e_machine={self.e_machine})")
+            raise ValueError(f"not ARM, x86-64/x32 or i686 (e_machine={self.e_machine})")
         self._read_sections()
         self._read_symbols()
 

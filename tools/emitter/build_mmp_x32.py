@@ -197,6 +197,9 @@ def _arch_arg() -> str:
 ARMV8A = ["-mcpu=cortex-a53", "-mno-outline-atomics"]     # arm64's ISA level: ARMv8.0-A (no LSE atomics), here only
 ARCHES = {
     "x32": dict(prefix="", machine=["-mx32"], cpu="-D__CPU_X86", lp64=False, out="x32"),
+    # 32-bit IA-32 PCs: the x32 path (E32Image, the same registry and runtime), with the 2010 IA-32 back end where the
+    # amd64 one differs -- see the I686 block below
+    "i686": dict(prefix="", machine=["-m32", "-march=i686"], cpu="-D__CPU_X86", lp64=False, out="i686"),
     "x64": dict(prefix="", machine=["-m64", "-mno-red-zone", "-mcmodel=large"], cpu="-D__CPU_X86", lp64=True,
                 out="x64", runtime="x64"),
     "arm64": dict(prefix="aarch64-linux-gnu-", machine=ARMV8A + ["-mcmodel=large"], cpu="-D__CPU_ARM64", lp64=True,
@@ -208,6 +211,24 @@ if ARCH not in ARCHES:
 A = ARCHES[ARCH]
 CC = A["prefix"] + "gcc"
 LP64 = A["lp64"]
+I686 = ARCH == "i686"
+LD_EMUL = "elf_i386" if I686 else "elf32_x86_64"       # ld -m: the ELF flavour of the 32-bit link
+AS_MACHINE = A["machine"] if I686 else ["-mx32"]       # gcc flags for the generated .S (veneers, stubs)
+if I686:
+    # -m32 for -mx32; __X86__ selects the IA-32 code of the 2010 headers (cpudefs.h: __NAKED__, the machine-coded
+    # mem functions). core os/toolchain/i686 comes first: its cpudefs.h (GCC naked functions on x86) and the
+    # IA-32 atomics/helper headers (kernel/eka/common/x86). No amd64 exec-stub shadow (x64user's u32exec.h): the 2010
+    # u32exec.h is IA-32's own.
+    I686_DIR = os.path.join(OS_ROOT, "toolchain", "i686")
+    BASE_FLAGS = [x for f in BASE_FLAGS for x in (A["machine"] if f == "-mx32" else [f])] + ["-fno-use-cxa-atexit"]
+    BASE_DEFS = BASE_DEFS + ["-D__X86__"]
+    BASE_INCS = (["-I", os.path.join(I686_DIR, "include"), "-I", os.path.join(EKA, "common", "x86")] +
+                 [x for i, x in enumerate(BASE_INCS) if not (x == XU or (x == "-I" and i + 1 < len(BASE_INCS)
+                                                                        and BASE_INCS[i + 1] == XU))])
+    SUPCXX = "/usr/lib/gcc/x86_64-linux-gnu/13/32/libsupc++.a"     # the 32-bit multilib
+    WORK_ROOT = os.path.join(S4_BUILD if S4 else BUILD, "mmp-i686")
+    IMG = os.path.join(BUILD, "i686img")
+    IMG_OUT = os.path.join(S4_BUILD, "i686img") if S4 else IMG
 if LP64:
     # the LP64 type model (e32def.h) and the user-side kernel headers' and euser sources' LP64 fixes, as whole-file
     # shims (core os/toolchain/shims/lp64_eka, the kernel/eka layout): their include dir goes in front of the kernel's
@@ -766,7 +787,18 @@ def build(key: str) -> int:
     # (Open C++'s libstdcpp.dll routes the global new/delete through its allocator)
     if not comp.get("own_new"):
         rt += [(os.path.join(EKA, "common", "gcchelp.cpp"), [])]
-    if m.is_exe:
+    if I686:
+        # the 2010 IA-32 entry points (euser/epoc/x86 uc_exe.cia / uc_dll.cia: the 16-byte entry header, thread and
+        # exception entry in cdecl asm) with their C++ halves
+        cia = ["-x", "c++", "-D__CIA__"]
+        x86 = os.path.join(EKA, "euser", "epoc", "x86")
+        if m.is_exe:
+            entry_src = (os.path.join(x86, "uc_exe.cia"), cia)
+            rt += [(os.path.join(x86, "uc_exe.cpp"), [])]
+        else:
+            entry_src = (os.path.join(x86, "uc_dll.cia"), cia)
+            rt += [(os.path.join(x86, "uc_dll.cpp"), [])]
+    elif m.is_exe:
         entry_src = (os.path.join(XU, "xu_exe.cpp"), [])
     else:
         entry_src = (os.path.join(XU, "xu_dll.cpp"), [f"-DDLL_UID3=0x{uid3:08x}"] + (["-DPH_DLL_EH=1"] if ehdll else []))
@@ -825,7 +857,7 @@ def build(key: str) -> int:
                     return 1
             src_a = os.path.join(ehrt, an)
         else:
-            cc_a = ([CC] + (["-m64"] if A["cpu"] == "-D__CPU_X86" else [])) if LP64 else ["gcc", "-mx32"]
+            cc_a = ([CC] + (["-m64"] if A["cpu"] == "-D__CPU_X86" else [])) if LP64 else ["gcc", *AS_MACHINE]
             src_a = run(cc_a + [f"-print-file-name={an}"]).stdout.strip()
         dst_a = os.path.join(work, "sys_" + an)
         shutil.copyfile(src_a, dst_a)
@@ -945,7 +977,7 @@ def build(key: str) -> int:
             fh.write("\n".join([entry_o] + all_objs + extra_objs + grp + ([SUPCXX] if rtti and not ehdll else [])) + "\n")
         # 260 MB of archives in seconds). X32_LD=bfd forces GNU ld.
         # `link_wrap` (registry): ld --wrap=<name>, as on ARM -- phgl puts the GL implementation's allocators on one heap
-        args = [LD, "-m", "elf32_x86_64", "-n", "-q", "--gc-sections", "--no-demangle",
+        args = [LD, "-m", LD_EMUL, "-n", "-q", "--gc-sections", "--no-demangle",
                 *[f"--wrap={n}" for n in comp.get("link_wrap", [])],
                 "-T", ld, f"@{rsp}", "-o", out]
         if ignore:
@@ -1033,7 +1065,7 @@ def build(key: str) -> int:
         fh.write('\t.section .note.GNU-stack,"",@progbits\n')
     stub_o = stub_s + ".o"
     for s, o in ((veneer_s, veneer_o), (stub_s, stub_o)):
-        r = run(["gcc", "-mx32", "-c", s, "-o", o])
+        r = run(["gcc", *AS_MACHINE, "-c", s, "-o", o])
         if r.returncode:
             print(r.stderr[-2000:])
             return 1
