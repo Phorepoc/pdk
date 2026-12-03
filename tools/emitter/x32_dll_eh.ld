@@ -31,6 +31,7 @@ SECTIONS {
        the same constructors; [0] of each list is never read */
     PROVIDE(__CTOR_LIST__ = __init_array_start - 4);
     PROVIDE(__DTOR_LIST__ = __init_array_end - 4);
+    LONG(0)   /* IA-32: terminates the __CTOR_LIST__/__DTOR_LIST__ walks (uc_dll/uc_exe .cia) before .eh_frame */
     . = ALIGN(4);
     __eh_frame_start = .;
     KEEP(*(.eh_frame))
