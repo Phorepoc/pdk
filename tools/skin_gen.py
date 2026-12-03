@@ -72,6 +72,7 @@ def stage_sources() -> None:
         left_out.append(m.group(2))
         return ""
     text = re.sub(r"(?im)^([ \t]*BITMAP[ \t]+IID=\S+[^\n]*?([\w\-]+)\.svg[^\n]*\n)", keep, text)
+    text = mif_gen.add_fade_rows(text)
     with open(os.path.join(STAGE, "scalableseries60skin.txt"), "wb") as fh:
         fh.write(text.encode("utf-16"))
     print(f"skin artwork: template guide strokes removed from {stripped} frame slices")

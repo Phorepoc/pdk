@@ -88,6 +88,23 @@ PLACEHOLDER = ('<?xml version="1.0" encoding="UTF-8"?>\n'
 
 VECTOR = True
 
+# QsnOtherColors rows 16-18 = the background fade under a popup (AknCapServer's AknEikSgcs.cpp: row 16's intensity = the
+# black map, row 17's = the white map, row 18 = the popup colour). The 2010 descriptors carry 16 rows; without the rest the
+# server sampled a light colour and faded the screen towards WHITE (maps 128..255). Black map 0, white map ~40 %.
+FADE_ROWS = (0x000000, 0x666666, 0x282828)
+
+
+def add_fade_rows(text: str) -> str:
+    """A skin descriptor whose QsnOtherColors table stops before row 16 -> padded with black, then the three fade rows."""
+    def pad(m):
+        rows = re.findall(r"RGB=0x[0-9a-fA-F]+", m.group(2))
+        if len(rows) >= 19:
+            return m.group(0)
+        nl = "\r\n" if "\r\n" in m.group(0) else "\n"
+        extra = ["RGB=0x000000"] * max(0, 16 - len(rows)) + ["RGB=0x%06x" % c for c in FADE_ROWS[max(0, len(rows) - 16):]]
+        return m.group(1) + m.group(2) + "".join("\t" + r + nl for r in extra) + m.group(3)
+    return re.sub(r"(COLORTABLE[ \t]+IID=QsnOtherColors[^\n]*\n)((?:[ \t]*RGB=0x[0-9a-fA-F]+[^\n]*\n)+)([ \t]*END)", pad, text)
+
 
 def bmp24(w: int, h: int, rgb: tuple[int, int, int]) -> bytes:
     """An uncompressed 24-bit BMP of one colour."""

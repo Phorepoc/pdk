@@ -101,6 +101,7 @@ def gen(name: str) -> int:
                 os.rename(os.path.join(dp, fn), os.path.join(dp, fn.lower()))
     text = re.sub(r"[\w\-]+\.(?:svg|bmp)\b", lambda m: m.group(0).lower(), text, flags=re.I)
     fill_unfilled(stage, "qsn_fr_calc_paper_")
+    text = mif_gen.add_fade_rows(text)
     desc = os.path.join(stage, name + ".txt")
     with open(desc, "wb") as fh:
         fh.write(text.encode(enc))
