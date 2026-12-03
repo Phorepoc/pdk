@@ -299,6 +299,8 @@ def lp64_source(src: str) -> str:
     copies replace the originals and the other files of the directory sit beside them. A registry source from the x86
     runtime (os/toolchain/x32/x64user: xu_setjmp.cpp, the libc vfscanf wrapper) that the architecture's own runtime
     dir has under the same name compiles from there (the AArch64 setjmp and va_list)."""
+    if I686 and os.path.dirname(src) == XU and os.path.isfile(os.path.join(I686_DIR, os.path.basename(src))):
+        return os.path.join(I686_DIR, os.path.basename(src))      # IA-32: core os/toolchain/i686 has its own copy
     if not LP64:
         return src
     if os.path.dirname(src) == XU and os.path.isfile(os.path.join(RUNTIME, os.path.basename(src))):
@@ -851,7 +853,7 @@ def build(key: str) -> int:
     # any other archive is the architecture compiler's own)
     sys_archives = []
     for an in comp.get("x32_sys_archives", []):
-        if LP64 and an in ("libgcc_eh.a", "libsupc++.a"):
+        if (LP64 or I686) and an in ("libgcc_eh.a", "libsupc++.a"):    # i686: the distribution's are PIC + stack-protected
             ehrt = os.path.join(BUILD, "ehrt-" + ARCH)
             if not all(os.path.isfile(os.path.join(ehrt, a)) for a in ("libgcc_eh.a", "libsupc++.a")):
                 r = run(["bash", os.path.join(HERE, "..", "toolchain", "build_ehrt_lp64.sh"), ARCH, ehrt])
