@@ -799,7 +799,9 @@ def build(key: str) -> int:
             rt += [(os.path.join(x86, "uc_exe.cpp"), [])]
         else:
             entry_src = (os.path.join(x86, "uc_dll.cia"), cia)
-            rt += [(os.path.join(x86, "uc_dll.cpp"), [])]
+            rt += [(os.path.join(x86, "uc_dll.cpp"), []),
+                   (os.path.join(EKA, "euser", "epoc", "up_dll_tls.cpp"), []),    # Dll::Tls/SetTls/FreeTls (edllstub.lib)
+                   (os.path.join(EKA, "euser", "epoc", "up_dll_file.cpp"), [])]
     elif m.is_exe:
         entry_src = (os.path.join(XU, "xu_exe.cpp"), [])
     else:
