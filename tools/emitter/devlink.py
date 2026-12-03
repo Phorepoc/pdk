@@ -74,6 +74,17 @@ def make_veneers_x32(workdir: str, names, tag: str, i686: bool = False) -> str:
     every address is < 4 GiB). No argument register is touched. Returns the .s path -- the x32
     toolchain lives in the phorepoc-x86 container, so the caller assembles it there."""
     src = os.path.join(workdir, f"{tag}_import_veneers_x32.s")
+    if i686:
+        # i686: no RIP-relative mode -- `jmp *slot` with the slot's absolute address (a code relocation); the import
+        # word stays at entry+8 as on x32: ff 25 <slot>, int3, int3, .long 0 (the import word), .long 0
+        with open(src, "w", newline="\n") as fh:
+            for name in sorted(names):
+                fh.write(f"\t.section .text.imp.{name},\"ax\",@progbits\n"
+                         f"\t.balign 8\n\t.globl {name}\n\t.type {name},@function\n"
+                         f"{name}:\n\tjmp *{name}+8\n\tint3\n\tint3\n\t.long 0\n\t.long 0\n"
+                         f"\t.size {name}, 16\n")
+            fh.write("\t.section .note.GNU-stack,\"\",@progbits\n")
+        return src
     with open(src, "w", newline="\n") as fh:
         for name in sorted(names):
             fh.write(f"\t.section .text.imp.{name},\"ax\",@progbits\n"
