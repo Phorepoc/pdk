@@ -62,6 +62,24 @@ if "--arch" in sys.argv:
     _i = sys.argv.index("--arch")
     del sys.argv[_i:_i + 2]
 LD_EMUL = "elf_i386" if I686 else "elf32_x86_64"
+X86_2010 = "baseline/kernelhwsrv/kernel/eka/euser/epoc/x86"
+
+
+def i686_entry(kind: str, work: str) -> str:
+    """i686: the shell commands (on the census line $F) that build the 2010 IA-32 entry point of an image as
+    /out/<work>/xu_<kind>.o (the x32 entry object's name: the link lines stay as they are) and its C++ half as
+    uc_<kind>_body.o. kind = dll | exe."""
+    return (f"$F -fcf-protection=none -x c++ -D__CIA__ -c {X86_2010}/uc_{kind}.cia -o /out/{work}/xu_{kind}.o && "
+            f"$F -c {X86_2010}/uc_{kind}.cpp -o /out/{work}/uc_{kind}_body.o && ")
+
+
+def i686_set_uid3(ext, entry_off: int, uid3: int) -> None:
+    """i686: uc_dll.cia / uc_exe.cia leave entry+12 zero for the image builder -- the 2010 elf2e32 wrote the module's
+    UID3 there (Dll::Tls() reads it). Done here, before the image is packed."""
+    if I686:
+        code = bytearray(ext.code)
+        struct.pack_into("<I", code, entry_off + 12, uid3)
+        ext.code = bytes(code)
 GCC_M = "-m32" if I686 else "-mx32"
 
 CORE_OUT = os.path.join(BUILD, "x32core")           # default output dir of the five core-image builders
@@ -104,7 +122,14 @@ X86_ALIAS = ("St9__va_list", "Pc" if I686 else "P13__va_list_tag")
 
 
 VIEW = os.path.join(BUILD, "x32view")
-SUPCXX = "/usr/lib/gcc/x86_64-linux-gnu/13/%s/libsupc++.a" % ("32" if I686 else "x32")   # the multilib (GCC 13)
+SUPCXX = "/usr/lib/gcc/x86_64-linux-gnu/13/x32/libsupc++.a"   # the x32 multilib (GCC 13), as build_mmp_x32.py
+if I686:
+    # the distribution's 32-bit libsupc++.a is PIC (R_386_GOTPC/GOTOFF; an E32Image has no GOT): the non-PIC one
+    # tools/toolchain/build_ehrt_lp64.sh i686 builds from the compiler's own source, once per build tree
+    SUPCXX = os.path.join(BUILD, "ehrt-i686", "libsupc++.a")
+    if not os.path.isfile(SUPCXX):
+        subprocess.run(["bash", os.path.join(HERE, "..", "toolchain", "build_ehrt_lp64.sh"), "i686",
+                        os.path.dirname(SUPCXX)], check=True)
 
 
 def make_view() -> str:
@@ -151,7 +176,8 @@ def run_script(path: str, env_assign: str = "") -> subprocess.CompletedProcess:
     tmp = os.path.join(VIEW, "run-" + os.path.basename(path))
     with open(tmp, "w", newline="\n") as fh:
         fh.write(text)
-    return subprocess.run(["bash", "-c", f"{env_assign} bash {tmp}"], env=_env(), capture_output=True, text=True)
+    arch = "ARCH=i686 " if I686 else ""             # the census scripts' architecture switch (census_arch.sh)
+    return subprocess.run(["bash", "-c", f"{arch}{env_assign} bash {tmp}"], env=_env(), capture_output=True, text=True)
 
 
 class _Check:
@@ -194,7 +220,7 @@ def compile_objects() -> None:
     else:
         # EXTRA_DEFS=-frtti: the census compile line says -fno-rtti and EXTRA_DEFS comes after it, so this turns RTTI back on
         # -- GCC then emits each class's typeinfo (_ZTI*, the 44 euseru.def exports) where its key function is defined
-        r = run_script("toolchain/x32/euser_census_x32.sh", ("ARCH=i686 " if I686 else "") + "LINK=1 EXTRA_DEFS=-frtti")
+        r = run_script("toolchain/x32/euser_census_x32.sh", "LINK=1 EXTRA_DEFS=-frtti")
         line = [l for l in r.stdout.splitlines() if l.startswith("=== euser census")]
         print(line[0] if line else r.stdout[-400:])
         if not line or ", 0 FAIL" not in line[0]:
@@ -204,9 +230,7 @@ def compile_objects() -> None:
     # UID3 word Dll::Tls() reads at +12) four bytes along. Caught by check_entry_header().
     _docker("mkdir -p /out/euser-x32 && cd /repo && "
             "F=\"$(cat /out/euser-census/flags.txt)\" && "
-            + ("$F -fcf-protection=none -x c++ -D__CIA__ -c baseline/kernelhwsrv/kernel/eka/euser/epoc/x86/uc_dll.cia "
-               "-o /out/euser-x32/xu_dll.o && $F -c baseline/kernelhwsrv/kernel/eka/euser/epoc/x86/uc_dll.cpp "
-               "-o /out/euser-x32/uc_dll_body.o && " if I686 else
+            + (i686_entry("dll", "euser-x32") if I686 else
                "$F -fcf-protection=none -c "
                "toolchain/x32/x64user/xu_dll.cpp -o /out/euser-x32/xu_dll.o && ") +
             "$F -c toolchain/x32/x64user/xu_image.cpp -o /out/euser-x32/xu_image.o"
@@ -376,11 +400,7 @@ def main() -> int:
         if name not in ext.symbols:
             sys.exit(f"required symbol {name!r} was garbage-collected out of the link")
     entry_off = ext.symbols[ENTRY_NAME] - ext.code_base
-    if I686:
-        # uc_dll.cia leaves entry+12 zero for the image builder: the 2010 elf2e32 wrote the module's UID3 there
-        code = bytearray(ext.code)
-        struct.pack_into("<I", code, entry_off + 12, UID3)
-        ext.code = bytes(code)
+    i686_set_uid3(ext, entry_off, UID3)
     stub_off = ext.symbols[STUB_NAME] - ext.code_base
 
     # --- the export table: ordinal 1..max from the def, then the spare ordinals -------------

@@ -5,7 +5,10 @@
 # build_ehrt_lp64.sh -- inside the toolchain container: the C++ exception runtime archives of a 64-bit (LP64) build,
 # built from the compiler's own GCC source in the images' code model.
 #
-#   build_ehrt_lp64.sh <arch> <out dir>          arch = arm64 | x64
+#   build_ehrt_lp64.sh <arch> <out dir>          arch = arm64 | x64 | i686
+#
+# i686 (32-bit IA-32): the distribution's 32-bit libsupc++.a is PIC (GOT-relative: R_386_GOTPC/GOTOFF), which an E32Image
+# has no GOT for; the same source built -fno-pic (no large model on IA-32: every data reference is already absolute).
 #
 # pheeh.dll (core os/src/pheeh) is the process's one unwinder: libgcc_eh + the ABI half of libsupc++. The distribution's
 # prebuilt libgcc_eh.a / libsupc++.a are small-model: their hidden statics (the emergency exception pool, the DWARF
@@ -25,6 +28,7 @@ OUT=${2:?the output directory}
 case "$ARCH" in
   arm64) TC=aarch64-linux-gnu-; M="-mcpu=cortex-a53 -mno-outline-atomics"; PLUGIN_PKG=plugin-dev-aarch64-linux-gnu ;;
   x64)   TC=; M="-m64 -mno-red-zone"; PLUGIN_PKG=plugin-dev ;;
+  i686)  TC=; M="-m32 -march=i686"; PLUGIN_PKG=plugin-dev ;;
   *) echo "build_ehrt_lp64: unknown architecture $ARCH" >&2; exit 1 ;;
 esac
 MAJOR=$(${TC}gcc -dumpversion | cut -d. -f1)
@@ -58,6 +62,7 @@ cp "$S/libgcc/gthr-posix.h" "$OUT/inc/gthr-default.h"
 mkdir -p "$OUT/inc/sys"
 printf '#ifndef PHE_SDT_H\n#define PHE_SDT_H\n#define STAP_PROBE2(provider, name, arg1, arg2) do { } while (0)\n#endif\n' > "$OUT/inc/sys/sdt.h"
 F="-O2 -fno-pic -mcmodel=large $M -fno-stack-protector -fexceptions"
+[ "$ARCH" = i686 ] && F="-O2 -fno-pic $M -fno-stack-protector -fexceptions"
 for f in unwind-dw2 unwind-dw2-fde-dip unwind-c; do
   ${TC}gcc -c $F -fbuilding-libgcc -DIN_LIBGCC2 -DIN_GCC -DHAVE_CC_TLS -I "$OUT/inc" -I "$S/libgcc" -I "$CFG" -I "$P" \
     -I "$S/include" "$S/libgcc/$f.c" -o "$OUT/o/$f.o"
@@ -70,8 +75,8 @@ rm -f "$OUT/libgcc_eh.a" "$OUT/libsupc++.a"
 ${TC}ar rcs "$OUT/libgcc_eh.a" "$OUT"/o/*.o
 ${TC}ar rcs "$OUT/libsupc++.a" "$OUT"/supc/*.o
 # the point of it: no PC-relative reference to anything but code (a page-relative adrp on AArch64, a non-PLT PC32 on x86)
-if [ "$ARCH" = arm64 ]; then pat=ADR_PREL_PG_HI21; else pat='R_X86_64_PC32$|R_X86_64_GOTPC'; fi
+if [ "$ARCH" = arm64 ]; then pat=ADR_PREL_PG_HI21; elif [ "$ARCH" = i686 ]; then pat='R_386_GOT'; else pat='R_X86_64_PC32$|R_X86_64_GOTPC'; fi
 bad=$(${TC}objdump -r "$OUT/libgcc_eh.a" "$OUT/libsupc++.a" | awk -v p="$pat" '$2 ~ p { sub(/[+-].*/, "", $3); if ($3 !~ /^\.text/) print $3 }' | sort -u)
 [ -z "$bad" ] || { echo "build_ehrt_lp64: PC-relative data references left: $bad" >&2; exit 1; }
 rm -rf "$SRC"
-echo "build_ehrt_lp64 $ARCH: $(ls "$OUT"/o/*.o | wc -l) unwinder + $(ls "$OUT"/supc/*.o | wc -l) libsupc++ objects (GCC $MAJOR, large model)"
+echo "build_ehrt_lp64 $ARCH: $(ls "$OUT"/o/*.o | wc -l) unwinder + $(ls "$OUT"/supc/*.o | wc -l) libsupc++ objects (GCC $MAJOR, non-PIC)"

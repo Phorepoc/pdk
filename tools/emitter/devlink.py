@@ -67,7 +67,7 @@ def ordinal_maps(include_efile: bool = False) -> dict[str, tuple[str, int]]:
 VENEER_WORD_OFFSET = {"arm": 4, "x32": 8}
 
 
-def make_veneers_x32(workdir: str, names, tag: str) -> str:
+def make_veneers_x32(workdir: str, names, tag: str, i686: bool = False) -> str:
     """amd64/x32 (Path C) veneers: `jmp *2(%rip); int3; int3; .quad 0` per name, own section each.
     RIP-relative, so the veneer itself needs no relocation; `jmp m64` reads 8 bytes, so the slot
     is a quad whose LOW word (entry+8) is the E32 import word and whose high word stays 0 (x32:

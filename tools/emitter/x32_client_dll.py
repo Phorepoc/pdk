@@ -100,8 +100,9 @@ def compile_objects(cfg: Cfg) -> None:
     # build_euser_x32). -DDLL_UID3: the word at +12 must name THIS module.
     EU._docker(
         f"mkdir -p /out/{cfg.work} && cd /repo && F=\"$(cat /out/{cfg.name}-census/flags.txt)\" && "
-        f"$F -fcf-protection=none -DDLL_UID3={cfg.uid3:#x} -c "
-        f"toolchain/x32/x64user/xu_dll.cpp -o /out/{cfg.work}/xu_dll.o && "
+        + (EU.i686_entry("dll", cfg.work) if EU.I686 else
+           f"$F -fcf-protection=none -DDLL_UID3={cfg.uid3:#x} -c "
+           f"toolchain/x32/x64user/xu_dll.cpp -o /out/{cfg.work}/xu_dll.o && ") +
         f"$F -c {IMAGE} -o /out/{cfg.work}/xu_image.o && "
         f"$F -c {CXXRT} -o /out/{cfg.work}/xu_cxxrt.o && "
         f"$F -c {GCCHELP} -o /out/{cfg.work}/gcchelp.o")
@@ -126,8 +127,8 @@ def build(cfg: Cfg, out_path: str) -> int:
     imports = {n: euser_ords[n] for n in missing if n in euser_ords}
     unprovided = [n for n in missing if n not in euser_ords]
 
-    veneer_s = devlink.make_veneers_x32(out_dir, imports.keys(), cfg.name)
-    EU._docker(f"cd /out/{cfg.work} && gcc -mx32 -c {os.path.basename(veneer_s)} -o veneers.o")
+    veneer_s = devlink.make_veneers_x32(out_dir, imports.keys(), cfg.name, EU.I686)
+    EU._docker(f"cd /out/{cfg.work} && gcc {EU.GCC_M} -c {os.path.basename(veneer_s)} -o veneers.o")
     stub_obj = EU.build_stubs(unprovided, cfg.work) if unprovided else ""
     EU.link(roots, f"veneers.o {stub_obj}".strip(), f"{cfg.name}.elf", cfg.work, objs)
 
@@ -136,6 +137,7 @@ def build(cfg: Cfg, out_path: str) -> int:
     if ext.code_base != EU.CODE_BASE:
         sys.exit(f"code_base 0x{ext.code_base:X} != 0x{EU.CODE_BASE:X}")
     entry_off = ext.symbols[EU.ENTRY_NAME] - ext.code_base
+    EU.i686_set_uid3(ext, entry_off, cfg.uid3)
     stub_off = ext.symbols[EU.STUB_NAME] - ext.code_base
 
     export_offsets, real = [], 0

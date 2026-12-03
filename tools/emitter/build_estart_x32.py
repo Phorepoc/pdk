@@ -41,7 +41,7 @@ WORK = "estart-x32"
 CENSUS = os.path.join(EU.BUILD, "estart-census")
 NAME = "estart"
 ENTRY_NAME = "_E32Startup"
-ENTRY_OBJS = "xu_exe.o xu_image.o"
+ENTRY_OBJS = "xu_exe.o xu_image.o" + (" uc_exe_body.o" if EU.I686 else "")
 
 # estart.mmp: `UID 0 0x10272C04`, VENDORID 0x70000001; stack/heap are the makmake defaults.
 UID2, UID3 = 0, 0x10272C04
@@ -61,7 +61,7 @@ def compile_objects() -> None:
     # -fcf-protection=none for the entry stub, as in build_efile_x32.py.
     EU._docker(
         f"mkdir -p /out/{WORK} && cd /repo && F=\"$(cat /out/{NAME}-census/flags.txt)\" && "
-        f"$F -fcf-protection=none -c {EFILE.EXE_STUB} -o /out/{WORK}/xu_exe.o && "
+        + (EU.i686_entry("exe", WORK) if EU.I686 else f"$F -fcf-protection=none -c {EFILE.EXE_STUB} -o /out/{WORK}/xu_exe.o && ") +
         f"$F -c {CD.IMAGE} -o /out/{WORK}/xu_image.o && "
         f"$F -c {CD.CXXRT} -o /out/{WORK}/xu_cxxrt.o && "
         f"$F -c {CD.GCCHELP} -o /out/{WORK}/gcchelp.o")
@@ -83,8 +83,8 @@ def main() -> int:
     imports = {n: resolve[n] for n in missing if n in resolve}
     unprovided = [n for n in missing if n not in resolve]
 
-    veneer_s = devlink.make_veneers_x32(out_dir, imports.keys(), NAME)
-    EU._docker(f"cd /out/{WORK} && gcc -mx32 -c {os.path.basename(veneer_s)} -o veneers.o")
+    veneer_s = devlink.make_veneers_x32(out_dir, imports.keys(), NAME, EU.I686)
+    EU._docker(f"cd /out/{WORK} && gcc {EU.GCC_M} -c {os.path.basename(veneer_s)} -o veneers.o")
     stub_obj = EU.build_stubs(unprovided, WORK) if unprovided else ""
     EU.link(roots, f"veneers.o {stub_obj}".strip(), f"{NAME}.elf", WORK, objs,
             ENTRY_OBJS, "x32_exe.ld")

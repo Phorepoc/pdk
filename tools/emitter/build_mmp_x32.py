@@ -225,7 +225,7 @@ if I686:
     BASE_INCS = (["-I", os.path.join(I686_DIR, "include"), "-I", os.path.join(EKA, "common", "x86")] +
                  [x for i, x in enumerate(BASE_INCS) if not (x == XU or (x == "-I" and i + 1 < len(BASE_INCS)
                                                                         and BASE_INCS[i + 1] == XU))])
-    SUPCXX = "/usr/lib/gcc/x86_64-linux-gnu/13/32/libsupc++.a"     # the 32-bit multilib
+    SUPCXX = os.path.join(BUILD, "ehrt-i686", "libsupc++.a")     # non-PIC: tools/toolchain/build_ehrt_lp64.sh i686
     WORK_ROOT = os.path.join(S4_BUILD if S4 else BUILD, "mmp-i686")
     IMG = os.path.join(BUILD, "i686img")
     IMG_OUT = os.path.join(S4_BUILD, "i686img") if S4 else IMG
