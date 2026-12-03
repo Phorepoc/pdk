@@ -54,6 +54,16 @@ import elf                                         # noqa: E402
 from euser_def import parse_def                    # noqa: E402
 from paths import OS_ROOT, SYMBIAN, BUILD, resolve   # noqa: E402
 
+# --arch i686: the same build for 32-bit IA-32 PCs. Run it with its own PHOREPOC_BUILD (the work and output dirs below
+# keep their x32 names). The census builds the 2010 IA-32 .cia back end (euser_census_x32.sh ARCH=i686), the entry
+# point is the 2010 uc_dll.cia, and the IA-32 va_list (char*) mangles as "Pc".
+I686 = "--arch" in sys.argv and sys.argv[sys.argv.index("--arch") + 1] == "i686"
+if "--arch" in sys.argv:
+    _i = sys.argv.index("--arch")
+    del sys.argv[_i:_i + 2]
+LD_EMUL = "elf_i386" if I686 else "elf32_x86_64"
+GCC_M = "-m32" if I686 else "-mx32"
+
 CORE_OUT = os.path.join(BUILD, "x32core")           # default output dir of the five core-image builders
 CENSUS = os.path.join(BUILD, "euser-census")
 OUT = os.path.join(BUILD, "euser-x32")
@@ -65,7 +75,7 @@ ENTRY_NAME = "_E32Dll"
 # The two TUs every Path C module links ahead of its own objects: the entry point (target-type
 # specific) and xu_image.cpp (__unimpl_export + the static-destructor ABI leaves, which EXEs
 # need just as much -- see that file). An EXE builder passes its own entry object here.
-ENTRY_OBJS = "xu_dll.o xu_image.o"
+ENTRY_OBJS = "xu_dll.o xu_image.o" + (" uc_dll_body.o" if I686 else "")
 # What this DLL exports, for whoever binds to it (tools/rombuild.py's XIP prelinker): ordinal -> symbol/offset, plus the unimpl stub's
 # offset so an importer can SAY which of its imports land on a not-yet-from-source ordinal.
 EXPORT_MAP = os.path.join(BUILD, "euser-x32", "euser_exports.json")
@@ -90,11 +100,11 @@ LEAVE_WRAPPERS = {"_ZN4User5LeaveEi": "X32LeaveTrace_Leave",
 LEAVE_WRAP_LD = "--wrap=_ZN4User5PanicERK7TDesC16i " if LEAVE_TRACE else ""
 
 # The ONE mangling difference between ARM EABI and amd64 Itanium in this table.
-X86_ALIAS = ("St9__va_list", "P13__va_list_tag")
+X86_ALIAS = ("St9__va_list", "Pc" if I686 else "P13__va_list_tag")
 
 
 VIEW = os.path.join(BUILD, "x32view")
-SUPCXX = "/usr/lib/gcc/x86_64-linux-gnu/13/x32/libsupc++.a"   # the x32 multilib (GCC 13), as build_mmp_x32.py
+SUPCXX = "/usr/lib/gcc/x86_64-linux-gnu/13/%s/libsupc++.a" % ("32" if I686 else "x32")   # the multilib (GCC 13)
 
 
 def make_view() -> str:
@@ -184,7 +194,7 @@ def compile_objects() -> None:
     else:
         # EXTRA_DEFS=-frtti: the census compile line says -fno-rtti and EXTRA_DEFS comes after it, so this turns RTTI back on
         # -- GCC then emits each class's typeinfo (_ZTI*, the 44 euseru.def exports) where its key function is defined
-        r = run_script("toolchain/x32/euser_census_x32.sh", "LINK=1 EXTRA_DEFS=-frtti")
+        r = run_script("toolchain/x32/euser_census_x32.sh", ("ARCH=i686 " if I686 else "") + "LINK=1 EXTRA_DEFS=-frtti")
         line = [l for l in r.stdout.splitlines() if l.startswith("=== euser census")]
         print(line[0] if line else r.stdout[-400:])
         if not line or ", 0 FAIL" not in line[0]:
@@ -194,8 +204,11 @@ def compile_objects() -> None:
     # UID3 word Dll::Tls() reads at +12) four bytes along. Caught by check_entry_header().
     _docker("mkdir -p /out/euser-x32 && cd /repo && "
             "F=\"$(cat /out/euser-census/flags.txt)\" && "
-            "$F -fcf-protection=none -c "
-            "toolchain/x32/x64user/xu_dll.cpp -o /out/euser-x32/xu_dll.o && "
+            + ("$F -fcf-protection=none -x c++ -D__CIA__ -c baseline/kernelhwsrv/kernel/eka/euser/epoc/x86/uc_dll.cia "
+               "-o /out/euser-x32/xu_dll.o && $F -c baseline/kernelhwsrv/kernel/eka/euser/epoc/x86/uc_dll.cpp "
+               "-o /out/euser-x32/uc_dll_body.o && " if I686 else
+               "$F -fcf-protection=none -c "
+               "toolchain/x32/x64user/xu_dll.cpp -o /out/euser-x32/xu_dll.o && ") +
             "$F -c toolchain/x32/x64user/xu_image.cpp -o /out/euser-x32/xu_image.o"
             # the strcmp libsupc++'s type_info::operator== needs (euser has no libc)
             # + sized operator delete and __stack_chk_fail (the distro libsupc++ is
@@ -250,7 +263,7 @@ def link(roots: list[str], stub_obj: str | None, out_elf: str,
         fh.write("\n".join(f"-u {n}" for n in roots) + "\n")
     tolerate = "--unresolved-symbols=ignore-all " if stub_obj is None else ""
     wrap = LEAVE_WRAP_LD if work == "euser-x32" else ""
-    _docker(f"cd /out/{work} && ld -m elf32_x86_64 -n -q --gc-sections --no-demangle "
+    _docker(f"cd /out/{work} && ld -m {LD_EMUL} -n -q --gc-sections --no-demangle "
             f"{tolerate}{wrap}-T /repo/emitter/{ld_script} @roots.rsp -Map {out_elf}.map "
             f"-o {out_elf} {entry_objs} {stub_obj or ''} {objs}")
 
@@ -271,7 +284,7 @@ def build_stubs(missing: list[str], work: str = "euser-x32") -> str:
                      f"\t.globl {name}\n\t.type {name},@function\n"
                      f"{name}:\n\tjmp {STUB_NAME}\n\t.size {name}, .-{name}\n")
         fh.write('\t.section .note.GNU-stack,"",@progbits\n')
-    _docker(f"cd /out/{work} && gcc -mx32 -c unimpl_stubs.s -o unimpl_stubs.o")
+    _docker(f"cd /out/{work} && gcc {GCC_M} -c unimpl_stubs.s -o unimpl_stubs.o")
     return "unimpl_stubs.o"
 
 
@@ -363,6 +376,11 @@ def main() -> int:
         if name not in ext.symbols:
             sys.exit(f"required symbol {name!r} was garbage-collected out of the link")
     entry_off = ext.symbols[ENTRY_NAME] - ext.code_base
+    if I686:
+        # uc_dll.cia leaves entry+12 zero for the image builder: the 2010 elf2e32 wrote the module's UID3 there
+        code = bytearray(ext.code)
+        struct.pack_into("<I", code, entry_off + 12, UID3)
+        ext.code = bytes(code)
     stub_off = ext.symbols[STUB_NAME] - ext.code_base
 
     # --- the export table: ordinal 1..max from the def, then the spare ordinals -------------

@@ -19,3 +19,12 @@ extern "C" void __stack_chk_fail()
 	for (;;)
 		User::Invariant();
 	}
+
+#ifdef __i386__
+// i686: the 32-bit libsupc++ (non-PIC) calls the hidden __stack_chk_fail_local, which the C library's
+// libssp_nonshared.a normally supplies
+extern "C" __attribute__((visibility("hidden"))) void __stack_chk_fail_local()
+	{
+	__stack_chk_fail();
+	}
+#endif
