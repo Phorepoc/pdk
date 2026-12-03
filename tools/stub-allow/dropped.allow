@@ -188,6 +188,7 @@ D1 webkitutils historycontroller.cpp
 D1 webkitutils historyview.cpp
 D1 wfcinterop contentupdateproxy.cpp
 D1 wfcinterop streammap.cpp
+D1 wfcinterop surfacestream.cpp
 D1 ws32 advancedpointerevent.cpp
 D1 ws32_nga rwindow.cpp
 D1 wserv inifile.cpp
