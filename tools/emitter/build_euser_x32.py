@@ -387,6 +387,10 @@ def main() -> int:
     roots = sorted(set(served.values()) | set(EXTRA_EXPORTS) | {STUB_NAME, ENTRY_NAME}
                    | (set(LEAVE_WRAPPERS.values()) if LEAVE_TRACE else set()))
     objs = "/out/euser-census/obj/*.o " + CXXABI_OBJS
+    if I686:
+        # IA-32 has no 64-bit divide instruction: TInt64 / and % call libgcc's __udivmoddi4 / __divmoddi4
+        objs += " " + subprocess.run(["gcc", "-m32", "-print-libgcc-file-name"], capture_output=True,
+                                     text=True).stdout.strip()
     link(roots, None, "euser.pass1.elf", entry_objs=entry_objs, objs=objs)
     missing = undefined_symbols("euser.pass1.elf")
     stub_obj = build_stubs(missing)

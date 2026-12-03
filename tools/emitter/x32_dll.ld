@@ -23,6 +23,10 @@ SECTIONS {
     KEEP(*(.init_array))
     KEEP(*(.ctors))
     __init_array_end = .;
+    /* i686: the 2010 IA-32 entry code (uc_dll.cpp, uc_exe.cpp) walks win32crt.h lists from index 1 to a 0 word --
+       the same constructors; [0] of each list is never read */
+    PROVIDE(__CTOR_LIST__ = __init_array_start - 4);
+    PROVIDE(__DTOR_LIST__ = __init_array_end - 4);
     LONG(0)   /* keeps __init_array_end strictly inside the code range (see efile.ld) */
   }
   /* 64-align the writable segment. The XIP prelink shifts every data/bss word by
