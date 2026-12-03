@@ -122,7 +122,9 @@ def _added_files(dirs: list) -> str:
                 names = []
                 if os.path.isdir(d):
                     for root, _dirs, fs in os.walk(d):
-                        names += [os.path.relpath(os.path.join(root, n), d) for n in fs]
+                        for n in fs:                        # a link's target too: a remapped link shadows another header
+                            p = os.path.join(root, n)
+                            names.append(os.path.relpath(p, d) + ("->" + norm(os.readlink(p)) if os.path.islink(p) else ""))
                 _ADDED[d] = "shadow:" + "\n".join(sorted(names))
             out.append(_ADDED[d])
             continue
@@ -151,8 +153,10 @@ def make_key(compiler: str, cmd: list, extra: str = "") -> str:
             maps.add(a.rsplit("=", 1)[1])
             continue
         parts.append(norm(a))
-        d = a[2:] if a.startswith("-I") and len(a) > 2 else (cmd[i + 1] if a in ("-I", "-iquote") and i + 1 < len(cmd) else
-                                                              (a[7:] if a.startswith("-iquote") and len(a) > 7 else None))
+        # every include-path option: the LP64 casefix view comes in as -idirafter (build_mmp_x32.py lp64_casefix)
+        d = a[2:] if a.startswith("-I") and len(a) > 2 else (
+            cmd[i + 1] if a in ("-I", "-iquote", "-isystem", "-idirafter") and i + 1 < len(cmd) else
+            (a[7:] if a.startswith("-iquote") and len(a) > 7 else None))
         if d and os.path.isabs(d):
             incdirs.append(d)
     text = "\0".join(["objcache1", compiler_id(compiler), "maps:" + ",".join(sorted(maps)), *parts, extra,
