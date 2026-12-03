@@ -113,7 +113,11 @@ def main(pkgs: list[str] | None = None) -> None:
         elif os.path.lexists(link):
             continue
         os.makedirs(os.path.dirname(link), exist_ok=True)
-        os.symlink(hit, link)
+        try:
+            os.symlink(hit, link)
+        except OSError as e:            # a backslash name on a file system that cannot hold one (an NTFS bind mount)
+            print("casefix: cannot link %s: %s" % (s, e.strerror))
+            continue
         n += 1
     print("casefix: %d links in %s" % (n, OUT))
 
