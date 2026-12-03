@@ -353,16 +353,19 @@ def lp64_casefix() -> str:
         shutil.rmtree(out)
     os.makedirs(out)
     views = _lp64_views()
-    for n in (os.listdir(CASEFIX) if os.path.isdir(CASEFIX) else []):
-        p = os.path.join(CASEFIX, n)
-        if not os.path.islink(p):
-            continue
-        t = os.path.normpath(os.path.join(CASEFIX, os.readlink(p)))
+    # the links sit at the top and in subdirectories (casefix/EGL/egltypes.h for <EGL/egltypes.h>)
+    links = []
+    for d, dirs, files in (os.walk(CASEFIX) if os.path.isdir(CASEFIX) else []):
+        links += [os.path.join(d, n) for n in files + dirs if os.path.islink(os.path.join(d, n))]
+    for p in links:
+        t = os.path.normpath(os.path.join(os.path.dirname(p), os.readlink(p)))
         for orig_root, copies, _view in views:
             if t.startswith(orig_root + os.sep):
                 c = os.path.join(copies, os.path.relpath(t, orig_root))
                 if os.path.isfile(c):
-                    os.symlink(c, os.path.join(out, n))
+                    dst = os.path.join(out, os.path.relpath(p, CASEFIX))
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    os.symlink(c, dst)
                 break
     _LP64_CASEFIX.append(out)
     return out
