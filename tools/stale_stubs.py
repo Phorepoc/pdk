@@ -10,6 +10,9 @@ EUSRNIMP when called) and records those libraries in <image>.stubs. When the pro
 LATER, the earlier image still calls the stub -- Control Panel died that way (the GS Call plug-in, linked before
 psui existed). This lists every image whose .stubs names a library that now has a built image.
 Images built before .stubs existed are not covered (their record is missing: relink them once, or run --all).
+arm64/x64 (PHOREPOC_ARCH): imports bind by NAME there (<image>.lp64.def), so an image also goes stale when a name it
+stubbed (<image>.linkstubs) is now exported by some built image -- a provider rebuilt with a changed signature (the
+EGL handles became pointer-sized) after a compile shard linked its caller against the base layer's old exports.
 """
 import os
 import sys
@@ -20,7 +23,9 @@ from paths import BUILD  # noqa: E402
 import components as C  # noqa: E402
 import mmp as MMP  # noqa: E402
 
-IMG = os.path.join(BUILD, "x32img")
+ARCH = os.environ.get("PHOREPOC_ARCH", "x32")
+LP64 = ARCH in ("arm64", "x64")
+IMG = os.path.join(BUILD, ARCH + "img" if LP64 else "x32img")
 # PHOREPOC_S4=1: the Symbian^4 keys' images live in their own tree; a provider may be in either
 IMG_S4 = os.path.join(BUILD, "qt48" if os.environ.get("PHOREPOC_QT48") == "1" else "s4", "x32img")
 S4_KEYS = set(__import__("components_s4").COMPONENTS) if os.environ.get("PHOREPOC_S4") == "1" else set()
@@ -54,6 +59,20 @@ def main() -> int:
         now = [l for l in libs if built_rom(l)]
         if now:
             stale.append((key, now))
+    if LP64:
+        exported = set()
+        for f in os.listdir(IMG) if os.path.isdir(IMG) else []:
+            if f.endswith(".lp64.def"):
+                exported.update(l.split()[0] for l in open(os.path.join(IMG, f), errors="replace") if l.strip())
+        named = {k for k, _ in stale}
+        for key in C.COMPONENTS:
+            built = built_rom(key)
+            side = built and os.path.join(built[0], built[1] + ".linkstubs")
+            if key in named or not side or not os.path.isfile(side):
+                continue
+            now = sorted(n for n in open(side).read().split() if n in exported)
+            if now:
+                stale.append((key, now[:3] + (["..."] if len(now) > 3 else [])))
     for key, libs in stale:
         print(f"{key}: relink -- {', '.join(libs)} now built")
     print(f"{len(stale)} stale image(s); {missing} built image(s) have no .stubs record yet")
