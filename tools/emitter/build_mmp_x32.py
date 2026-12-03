@@ -491,6 +491,8 @@ def x86_name(name: str) -> str:
     # `...PvPF8HB_Error...` here, so neither the export nor QtGui's import ever matched (EUSRNIMP)
     # a va_list taken BY REFERENCE (RFileLogger::WriteFormat(..., VA_LIST& aList)): ARM's `RSt9__va_list` is amd64's
     # reference to the one-element array, `RA1_13__va_list_tag` (the by-value form decays to a pointer, VA_ALIAS)
+    if I686:                            # IA-32: va_list is char* (`Pc`), a reference to it `RPc`
+        return re.sub(r"(?<=[PR])FY", "F", name.replace("St9__va_list", "Pc"))
     return re.sub(r"(?<=[PR])FY", "F", name.replace("RSt9__va_list", "RA1_13__va_list_tag").replace(*VA_ALIAS))
 
 
@@ -1044,7 +1046,7 @@ def build(key: str) -> int:
     data_imps = {n: imports.pop(n) for n in list(imports)
                  if n in data_names or n.startswith(("_ZTV", "_ZTI", "_ZTS"))}
 
-    veneer_s = devlink.make_veneers_x32(work, imports.keys(), key)
+    veneer_s = devlink.make_veneers_x32(work, imports.keys(), key, I686)
     veneer_o = veneer_s + ".o"
     stub_s = os.path.join(work, "unimpl_stubs.s")
     with open(stub_s, "w", newline="\n") as fh:
