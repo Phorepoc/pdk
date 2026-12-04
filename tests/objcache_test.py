@@ -76,6 +76,16 @@ def main() -> int:
                 write(obj + ".d", "a.o: %s %s\n" % (src, link))
                 OC.pin_depfile(obj)
                 assert OC.read_deps(obj) == [src, os.path.realpath(hdr)], OC.read_deps(obj)
+    # an LP64 shim directory shadows headers: a NEW file in it changes the key (the object read the original before)
+    with tempfile.TemporaryDirectory() as d0:
+        shim = os.path.join(d0, "os", "toolchain", "shims", "lp64_inc").replace(os.sep, "/")
+        os.makedirs(os.path.join(shim, "platform", "app"))
+        cmd = ["gcc", "-I" + shim, "a.cpp"]
+        OC._ADDED.clear()
+        before = OC.make_key("gcc", cmd)
+        write(os.path.join(shim, "platform", "app", "magnentryui.h"), "/* LP64 copy */\n")
+        OC._ADDED.clear()                  # (a new build process: the directory listing is read again)
+        assert OC.make_key("gcc", cmd) != before, "a new header in an LP64 shim directory must rebuild"
     print("objcache_test: ok")
     return 0
 

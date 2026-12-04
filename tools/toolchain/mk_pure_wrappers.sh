@@ -8,7 +8,7 @@
 # port_prelude.h, e32def.h); a stub e32def.h (openc_posix/pure) satisfies Open C's own #include <e32def.h>, and
 # openc_posix/ adds the POSIX headers Open C lacks (poll.h, netinet/tcp.h, sys/statvfs.h, uchar.h ...).
 #
-#   ARCH=arm|x32 W=<out dir> bash tools/toolchain/mk_pure_wrappers.sh
+#   ARCH=arm|x32|arm64|x64 W=<out dir> bash tools/toolchain/mk_pure_wrappers.sh
 #
 # env: PHOREPOC_CORE / PHOREPOC_SYMBIAN / PHOREPOC_BUILD as for every pdk tool (the include tree must be exported);
 # W defaults to $PHOREPOC_BUILD/pure-openc-$ARCH.
@@ -25,6 +25,14 @@ if [ "$ARCH" = arm ]; then
   MFL="-march=armv7-a -mthumb -mfloat-abi=softfp -mfpu=vfpv3-d16 -mword-relocations -include $OVR/pure/ph_arm_prefix.h -D__IEEE_LITTLE_ENDIAN"
   GINC=$(arm-none-eabi-gcc -print-file-name=include)
   POST="-fno-pic"   # after the caller's flags: libraries asking for -fPIC get GOT relocations, which E32 images cannot carry
+elif [ "$ARCH" = arm64 ] || [ "$ARCH" = x64 ]; then
+  # LP64 (the 64-bit images): the compiler and machine flags of the pdk's own 64-bit build (emitter/build_mmp_x32.py --arch),
+  # as tls's build_openssl.sh --lp64 takes them; the compiler's va_list as on x32 (ph_x32_prefix.h is ABI-neutral)
+  read -r CC64 MACH64 < <(cd "$PDK/tools/emitter" && python3 -c 'import sys; sys.argv[1:] = ["--arch", sys.argv[1]]
+import build_mmp_x32 as B; print(B.CC, " ".join(B.A["machine"]))' "$ARCH")
+  [ -n "$CC64" ] || { echo "mk_pure_wrappers: no 64-bit compiler for $ARCH"; exit 1; }
+  CROSS=${CC64%gcc}; CFL="--arch $ARCH"; MFL="$MACH64 -include $OVR/pure/ph_x32_prefix.h"
+  GINC=$(${CROSS}gcc -print-file-name=include); POST="-fno-pic"
 else
   # the compiler's va_list, not Open C's char* one (libc.dll reads the System V structure)
   CROSS=; CFL=; MFL="-mx32 -include $OVR/pure/ph_x32_prefix.h"; GINC=$(gcc -print-file-name=include); POST=""
@@ -42,7 +50,9 @@ for f in "${FL[@]}"; do
     prev=""
     # the x32 line's case-folded mirror of the whole tree (casefix/): searched before stdapis it hands out the old estlib
     # <signal.h> / <sys/types.h> (no sigset_t, no ssize_t) -- kept only as the very last fallback, after GCC's own
-    case "$f" in */casefix) LATE+=("-idirafter" "$f");; *) OUTA+=("-idirafter" "$f");; esac
+    # the compiler's own include dir (the 64-bit line names it here): only at the very end (GINC below), after Open C's
+    # stddef.h / wchar_t
+    case "$f" in */casefix) LATE+=("-idirafter" "$f");; "$GINC"|*/gcc-cross/*/include|*/lib/gcc/*/include) ;; *) OUTA+=("-idirafter" "$f");; esac
     continue
   fi
   if [ "$prev" = -I ]; then prev=""; p="$f"; else p="${f#-I}"; [ "$p" = "$f" ] && { OUTA+=("$f"); continue; }; fi

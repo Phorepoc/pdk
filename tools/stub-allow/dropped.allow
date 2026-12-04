@@ -74,6 +74,7 @@ D1 freetype ftrast2.cpp
 D1 gesturehelper gesturehelperimpl.cpp
 D1 gesturehelper gesturerecogniser.cpp
 D1 glxdataprovider glxbinding.cpp
+D1 graphicsresourceadapter sgdriverimpl.cpp
 D1 gsdisplayplugin gsdisplaypluginimplementationtable.cpp
 D14 gsdisplayplugin psmdisplayplugin.cpp
 D1 hitchcock huicanvastexturecache.cpp
@@ -188,6 +189,7 @@ D1 webkitutils historycontroller.cpp
 D1 webkitutils historyview.cpp
 D1 wfcinterop contentupdateproxy.cpp
 D1 wfcinterop streammap.cpp
+D1 wfcinterop surfacestream.cpp
 D1 ws32 advancedpointerevent.cpp
 D1 ws32_nga rwindow.cpp
 D1 wserv inifile.cpp

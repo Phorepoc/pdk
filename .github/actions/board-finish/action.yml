@@ -76,16 +76,18 @@ runs:
         failed=$(awk '/^=== /{c=$2} /FAIL/{print c}' component-build.log | tr -d : | sort -u)
         echo "components failed: $(echo "$failed" | grep -c . || true)"; echo $failed | fold -w 200
 
-    - name: Relink what was linked before a provider of its existed (x32 import stubs; dependency cycles need passes)
-      if: inputs.arch == 'x32'
+    - name: Relink what was linked before a provider of its existed (import stubs; LP64 also renamed exports; cycles need passes)
+      if: inputs.arch == 'x32' || inputs.arch == 'arm64' || inputs.arch == 'x64'
       shell: bash
       run: |
         set +o pipefail
         for pass in 1 2 3 4; do
           keys=$(phe component stale | awk -F: '/: relink/ { print $1 }')
-          [ -n "$keys" ] || break
+          # a relink that leaves the same set (a stub a provider the image does not link exports) is final
+          [ -n "$keys" ] && [ "$keys" != "${last:-}" ] || break
+          last=$keys
           echo "pass $pass: relink $(echo $keys | wc -w): $(echo $keys | cut -c1-300)"
-          phe component build -arch x32 $keys >> component-relink.log 2>&1 || true
+          phe component build -arch "${{ inputs.arch }}" $keys >> component-relink.log 2>&1 || true
         done
         phe component stale | tail -n 1
 

@@ -82,7 +82,8 @@ _INC_PATH = re.compile(r"^(\s*#\s*include\s*[<\"])([^>\"]*)", re.M)
 def _preprocess(path, extra_defs=(), markers=False):
     # the mmp is read as the ARMV5 line (MARM, EABI ... are defined): PHOREPOC_X32 lets an mmp pick x32-only paths
     # (pheffmpeg: its FFmpeg media set's include dir)
-    extra_defs = tuple(extra_defs) + ("-DPHOREPOC_X32",)
+    # the 64-bit builds also define PHOREPOC_LP64 and PHOREPOC_ARM64 / PHOREPOC_X64 (codecpack's per-architecture media sets)
+    extra_defs = tuple(extra_defs) + ("-DPHOREPOC_X32",) + (("-DPHOREPOC_LP64", "-DPHOREPOC_" + ARCH.upper()) if LP64 else ())
     text = open(path, errors="replace").read()
     if not _BSLASH_INC.search(text):
         return _pp(path, extra_defs, markers=markers)
@@ -390,16 +391,19 @@ def lp64_casefix() -> str:
         shutil.rmtree(out)
     os.makedirs(out)
     views = _lp64_views()
-    for n in (os.listdir(CASEFIX) if os.path.isdir(CASEFIX) else []):
-        p = os.path.join(CASEFIX, n)
-        if not os.path.islink(p):
-            continue
-        t = os.path.normpath(os.path.join(CASEFIX, os.readlink(p)))
+    # the links sit at the top and in subdirectories (casefix/EGL/egltypes.h for <EGL/egltypes.h>)
+    links = []
+    for d, dirs, files in (os.walk(CASEFIX) if os.path.isdir(CASEFIX) else []):
+        links += [os.path.join(d, n) for n in files + dirs if os.path.islink(os.path.join(d, n))]
+    for p in links:
+        t = os.path.normpath(os.path.join(os.path.dirname(p), os.readlink(p)))
         for orig_root, copies, _view in views:
             if t.startswith(orig_root + os.sep):
                 c = os.path.join(copies, os.path.relpath(t, orig_root))
                 if os.path.isfile(c):
-                    os.symlink(c, os.path.join(out, n))
+                    dst = os.path.join(out, os.path.relpath(p, CASEFIX))
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    os.symlink(c, dst)
                 break
     _LP64_CASEFIX.append(out)
     return out
