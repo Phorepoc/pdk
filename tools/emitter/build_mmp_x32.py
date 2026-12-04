@@ -220,6 +220,9 @@ if I686:
     # IA-32 atomics/helper headers (kernel/eka/common/x86). No amd64 exec-stub shadow (x64user's u32exec.h): the 2010
     # u32exec.h is IA-32's own.
     I686_DIR = os.path.join(OS_ROOT, "toolchain", "i686")
+    # the 64-bit division helpers GCC calls that the 2010 IA-32 entry runtime (uc_exe/uc_dll.cia) lacks: __udivmoddi4,
+    # __divmoddi4 (quotient + remainder at once) -- pulled from libgcc.a only where still undefined (sqlsrv crashed in a stub)
+    I686_LIBGCC = [subprocess.run(["gcc", "-m32", "-print-libgcc-file-name"], capture_output=True, text=True).stdout.strip()]
     BASE_FLAGS = [x for f in BASE_FLAGS for x in (A["machine"] if f == "-mx32" else [f])] + ["-fno-use-cxa-atexit"]
     BASE_DEFS = BASE_DEFS + ["-D__X86__"]
     BASE_INCS = (["-I", os.path.join(I686_DIR, "include"), "-I", os.path.join(EKA, "common", "x86")] +
@@ -980,7 +983,8 @@ def build(key: str) -> int:
             # archives as a group: armlink rescans every library until nothing new resolves, GNU ld
             # scans each once in order -- WebCore's 15 STATICLIBRARYs reference each other in cycles
             grp = ["--start-group"] + archives + ["--end-group"] if len(archives) > 1 else archives
-            fh.write("\n".join([entry_o] + all_objs + extra_objs + grp + ([SUPCXX] if rtti and not ehdll else [])) + "\n")
+            fh.write("\n".join([entry_o] + all_objs + extra_objs + grp + ([SUPCXX] if rtti and not ehdll else []) +
+                               (I686_LIBGCC if I686 else [])) + "\n")
         # 260 MB of archives in seconds). X32_LD=bfd forces GNU ld.
         # `link_wrap` (registry): ld --wrap=<name>, as on ARM -- phgl puts the GL implementation's allocators on one heap
         args = [LD, "-m", LD_EMUL, "-n", "-q", "--gc-sections", "--no-demangle",
