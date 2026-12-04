@@ -15,6 +15,7 @@ stubbed (<image>.linkstubs) is now exported by some built image -- a provider re
 EGL handles became pointer-sized) after a compile shard linked its caller against the base layer's old exports.
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,6 +46,15 @@ def built_rom(stem: str):
     return (d, rom) if os.path.isfile(os.path.join(d, rom)) else None
 
 
+def fn(name: str):
+    """A mangled free function's name without its parameter types (_Z15do_eglTerminatei -> _Z15do_eglTerminate), else None."""
+    m = re.match(r"_Z(\d+)", name)
+    if not m:
+        return None
+    end = m.end() + int(m.group(1))
+    return name[:end] if end < len(name) else None
+
+
 def main() -> int:
     stale, missing = [], 0
     for key in C.COMPONENTS:
@@ -64,13 +74,16 @@ def main() -> int:
         for f in os.listdir(IMG) if os.path.isdir(IMG) else []:
             if f.endswith(".lp64.def"):
                 exported.update(l.split()[0] for l in open(os.path.join(IMG, f), errors="replace") if l.strip())
+        # the same function exported with other parameter types: a header the caller was compiled against changed (LP64 EGL
+        # handles int -> long left libegl_sw's do_egl* stubbed); the rebuild recompiles it (objcache sees the header)
+        exported_fn = {fn(n) for n in exported} - {None}
         named = {k for k, _ in stale}
         for key in C.COMPONENTS:
             built = built_rom(key)
             side = built and os.path.join(built[0], built[1] + ".linkstubs")
             if key in named or not side or not os.path.isfile(side):
                 continue
-            now = sorted(n for n in open(side).read().split() if n in exported)
+            now = sorted(n for n in open(side).read().split() if n in exported or (fn(n) and fn(n) in exported_fn))
             if now:
                 stale.append((key, now[:3] + (["..."] if len(now) > 3 else [])))
     for key, libs in stale:
