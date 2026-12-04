@@ -42,6 +42,9 @@ if ARM:
     # (the S^4 set on Qt 4.8 builds for ARM too -- SHELLS=s4|both; the Qt 4.7 one stays x32-only)
     if os.environ.get("PHOREPOC_S4") == "1" and os.environ.get("PHOREPOC_QT48") != "1":
         raise SystemExit("ROM_ARCH=arm: no Qt 4.7 Symbian^4 ARM build (the S^4 set needs PHOREPOC_QT48=1)")
+# ROM_ARCH=i686 (IA-32): the same ROM over the images build_mmp_x32.py --arch i686 writes
+if os.environ.get("ROM_ARCH") == "i686":
+    X32 = os.path.join(BUILD, "i686img")
 _EMITTED = set()   # ROM names already listed (see the --xip loop)
 _UNBUILT = []      # registered components with no image: skipped, but their data files (.esk, .ini ...) still ship --
                    # ip.ipeventnotifier.esk without ipeventnotifier.prt failed every connection (-1)
