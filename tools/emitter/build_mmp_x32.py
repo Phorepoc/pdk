@@ -222,7 +222,19 @@ if I686:
     I686_DIR = os.path.join(OS_ROOT, "toolchain", "i686")
     # the 64-bit division helpers GCC calls that the 2010 IA-32 entry runtime (uc_exe/uc_dll.cia) lacks: __udivmoddi4,
     # __divmoddi4 (quotient + remainder at once) -- pulled from libgcc.a only where still undefined (sqlsrv crashed in a stub)
-    I686_LIBGCC = [subprocess.run(["gcc", "-m32", "-print-libgcc-file-name"], capture_output=True, text=True).stdout.strip()]
+    # A copy WITHOUT _ctors.o: that member defines __CTOR_LIST__/__DTOR_LIST__ as .bss commons, and uc_dll/uc_exe
+    # reference both, so the archive answered them before the linker script's PROVIDE (= __init_array_start - 4) did:
+    # every DLL then carried writable static data and failed (estlib, libz, freetype ..., 2026-12-04).
+    def _i686_libgcc() -> str:
+        src = subprocess.run(["gcc", "-m32", "-print-libgcc-file-name"], capture_output=True, text=True).stdout.strip()
+        dst = os.path.join(BUILD, "libgcc-i686-noctors.a")
+        if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+            tmp = dst + ".tmp"
+            shutil.copyfile(src, tmp)
+            subprocess.run(["ar", "d", tmp, "_ctors.o"], check=True)
+            os.replace(tmp, dst)
+        return dst
+    I686_LIBGCC = [_i686_libgcc()]
     BASE_FLAGS = [x for f in BASE_FLAGS for x in (A["machine"] if f == "-mx32" else [f])] + ["-fno-use-cxa-atexit"]
     BASE_DEFS = BASE_DEFS + ["-D__X86__"]
     BASE_INCS = (["-I", os.path.join(I686_DIR, "include"), "-I", os.path.join(EKA, "common", "x86")] +
