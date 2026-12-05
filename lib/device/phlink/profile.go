@@ -162,6 +162,13 @@ type ProfProcess struct {
 	RAM     uint64  `json:"ram"` // bytes committed in the chunks it owns
 	Threads int     `json:"threads"`
 	Chunks  int     `json:"chunks"`
+	// ChunkList = each chunk the process owns (largest first): where its RAM is
+	ChunkList []ProfChunk `json:"chunk_list,omitempty"`
+}
+
+type ProfChunk struct {
+	Name string `json:"name"`
+	Size uint64 `json:"size"` // bytes committed
 }
 
 type Profile struct {
@@ -269,9 +276,11 @@ func diffProfile(a, b *snapshot, top int) Profile {
 		pp := get(c.PID)
 		pp.RAM += c.Size
 		pp.Chunks++
+		pp.ChunkList = append(pp.ChunkList, ProfChunk{Name: c.Name, Size: c.Size})
 	}
 	for _, pp := range procs {
 		pp.CPU = float64(int(pp.CPU*100)) / 100
+		sort.Slice(pp.ChunkList, func(i, j int) bool { return pp.ChunkList[i].Size > pp.ChunkList[j].Size })
 		p.Processes = append(p.Processes, *pp)
 	}
 	sort.Slice(p.Threads, func(i, j int) bool { return p.Threads[i].CPU > p.Threads[j].CPU })
