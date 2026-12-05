@@ -11,3 +11,7 @@ import "go.bug.st/serial"
 func cancelIO(sp serial.Port) {
 	_ = sp.ResetOutputBuffer()
 }
+
+// portRead / portWrite: the library's own calls (the Windows versions replace its overlapped I/O, serial_windows.go).
+func portRead(sp serial.Port, b []byte) (int, error)  { return sp.Read(b) }
+func portWrite(sp serial.Port, b []byte) (int, error) { return sp.Write(b) }

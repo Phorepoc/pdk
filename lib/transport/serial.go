@@ -74,7 +74,7 @@ type serialPort struct {
 func (p *serialPort) Name() string { return p.name }
 
 // Read returns (0, nil) on a read timeout; callers loop.
-func (p *serialPort) Read(b []byte) (int, error) { return p.sp.Read(b) }
+func (p *serialPort) Read(b []byte) (int, error) { return portRead(p.sp, b) }
 
 // Write never waits forever: a phone whose command side stopped reading (a user-side call it was making hung) lets the
 // bulk-OUT endpoint fill, and a plain serial write then blocks until the phone is reset (2026-11-19: a push stuck 57 minutes,
@@ -83,7 +83,7 @@ func (p *serialPort) Read(b []byte) (int, error) { return p.sp.Read(b) }
 // with an overlapped write still pending leaves the file object open in the driver, and every reopen fails with "Serial port busy"
 // (2026-11-19 11:08, 11:12, 11:19 -- a permanent disconnect). The session then reconnects and every op queued behind it runs again.
 func (p *serialPort) Write(b []byte) (int, error) {
-	return writeWithDeadline(p.sp.Write, func() error { cancelIO(p.sp); return nil }, p.sp.Close, b, WriteDeadline(len(b)))
+	return writeWithDeadline(func(b []byte) (int, error) { return portWrite(p.sp, b) }, func() error { cancelIO(p.sp); return nil }, p.sp.Close, b, WriteDeadline(len(b)))
 }
 
 // WriteDeadline is the longest a write of n bytes may take: 10 s plus n at 20 KB/s (a 64 KB push block is allowed ~13 s).
