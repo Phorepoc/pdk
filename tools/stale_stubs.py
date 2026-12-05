@@ -78,10 +78,18 @@ def main() -> int:
         # handles int -> long left libegl_sw's do_egl* stubbed); the rebuild recompiles it (objcache sees the header)
         exported_fn = {fn(n) for n in exported} - {None}
         named = {k for k, _ in stale}
-        for key in C.COMPONENTS:
-            built = built_rom(key)
-            side = built and os.path.join(built[0], built[1] + ".linkstubs")
-            if key in named or not side or not os.path.isfile(side):
+        # from the records in the image directory, not the mmps: an mmp that does not parse here (an include its
+        # preprocessing needs) must not hide its image (libegl_sw's do_egl* stubs went unseen)
+        by_rom = {}
+        for key, comp in C.COMPONENTS.items():
+            for r in ([comp["rom"]] if "rom" in comp else [key + ".dll", key + ".exe"]):
+                by_rom.setdefault(r.lower(), key)
+        for f in sorted(os.listdir(IMG)) if os.path.isdir(IMG) else []:
+            if not f.endswith(".linkstubs"):
+                continue
+            key = by_rom.get(f[:-len(".linkstubs")].lower())
+            side = os.path.join(IMG, f)
+            if not key or key in named:
                 continue
             now = sorted(n for n in open(side).read().split() if n in exported or (fn(n) and fn(n) in exported_fn))
             if now:
