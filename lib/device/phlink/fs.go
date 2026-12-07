@@ -183,19 +183,33 @@ func (d *Driver) execFS(ctx context.Context, l device.Link, op string, a device.
 		if err != nil {
 			return nil, true, err
 		}
-		data, err := d.fsRequest(ctx, l, fsOpList, []byte(p))
-		if err != nil {
-			return nil, true, err
-		}
+		// a folder longer than one reply comes in pages: a page that stops early ends with "+ <next index>", and the
+		// next request is the path + NUL + that index (a helper without paging sends one page, as before)
 		entries := []map[string]any{}
-		for _, line := range strings.Split(string(data), "\n") {
-			f := strings.SplitN(line, " ", 4)
-			if len(f) != 4 {
-				continue
+		req := []byte(p)
+		for page := 0; page < 1000; page++ {
+			data, err := d.fsRequest(ctx, l, fsOpList, req)
+			if err != nil {
+				return nil, true, err
 			}
-			size, _ := strconv.ParseInt(f[1], 10, 64)
-			mt, _ := strconv.ParseInt(f[2], 10, 64)
-			entries = append(entries, map[string]any{"name": f[3], "type": f[0], "size": size, "mtime": mt})
+			next := -1
+			for _, line := range strings.Split(string(data), "\n") {
+				if n, ok := strings.CutPrefix(line, "+ "); ok {
+					next, _ = strconv.Atoi(n)
+					continue
+				}
+				f := strings.SplitN(line, " ", 4)
+				if len(f) != 4 {
+					continue
+				}
+				size, _ := strconv.ParseInt(f[1], 10, 64)
+				mt, _ := strconv.ParseInt(f[2], 10, 64)
+				entries = append(entries, map[string]any{"name": f[3], "type": f[0], "size": size, "mtime": mt})
+			}
+			if next <= 0 {
+				break
+			}
+			req = append(append([]byte(p), 0), strconv.Itoa(next)...)
 		}
 		return map[string]any{"entries": entries}, true, nil
 	case "fs_read":
