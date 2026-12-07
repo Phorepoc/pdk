@@ -14,6 +14,8 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"io"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -61,12 +63,15 @@ func fsOps() []device.OpSpec {
 				{Name: "len", Type: "int", Description: "default/max 3072"},
 			}},
 		{Name: "fs_write", Capability: "files",
-			Description: "Write data_b64 (max 3072 bytes) into a file at offset; truncate = replace the file first (creates the " +
-				"folder). Returns {written}.",
+			Description: "Write a whole file (text, file or blob: any size, sent in chunks) or one chunk (data_b64, max 3072 " +
+				"bytes, at offset; truncate = replace the file first). Creates the folder. Returns {written}.",
 			Params: []device.Param{
 				{Name: "path", Type: "string", Required: true},
-				{Name: "offset", Type: "int", Description: "default 0"},
-				{Name: "data_b64", Type: "string", Required: true},
+				{Name: "text", Type: "string", Description: "whole file: literal contents"},
+				{Name: "file", Type: "string", Description: "whole file: a server-side source file"},
+				{Name: "blob", Type: "string", Description: "whole file: sha256 of an uploaded blob"},
+				{Name: "data_b64", Type: "string", Description: "one chunk, max 3072 bytes"},
+				{Name: "offset", Type: "int", Description: "the chunk's offset, default 0"},
 				{Name: "truncate", Type: "bool", Description: "replace the file (the first chunk of an upload)"},
 			}},
 		{Name: "fs_delete", Capability: "files",
@@ -224,6 +229,19 @@ func (d *Driver) execFS(ctx context.Context, l device.Link, op string, a device.
 		if err != nil {
 			return nil, true, err
 		}
+		if !a.Has("data_b64") {
+			// a whole file (text, a server-side file or a stored blob), as the other drivers take it: written in
+			// link-sized chunks, the first one replacing the file
+			data, err := wholeFile(l, a)
+			if err != nil {
+				return nil, true, err
+			}
+			n, err := d.fsWriteAll(ctx, l, p, data)
+			if err != nil {
+				return nil, true, fmt.Errorf("after %d of %d bytes: %w", n, len(data), err)
+			}
+			return map[string]any{"written": n}, true, nil
+		}
 		b64, err := a.String("data_b64")
 		if err != nil {
 			return nil, true, err
@@ -367,4 +385,60 @@ func (d *Driver) execTty(ctx context.Context, l device.Link, op string, a device
 		return map[string]any{"seq": seq, "next": seq + uint32(len(b)), "text": string(b), "bytes": b}, true, nil
 	}
 	return map[string]any{"ok": true}, true, nil
+}
+
+// wholeFile: the bytes of an fs_write given as text, a server-side file or a stored blob.
+func wholeFile(l device.Link, a device.Args) ([]byte, error) {
+	switch {
+	case a.Has("text"):
+		s, err := a.String("text")
+		return []byte(s), err
+	case a.Has("file"):
+		name, err := a.String("file")
+		if err != nil {
+			return nil, err
+		}
+		return os.ReadFile(name)
+	case a.Has("blob"):
+		sha, err := a.String("blob")
+		if err != nil {
+			return nil, err
+		}
+		rc, _, err := l.Blob(sha)
+		if err != nil {
+			return nil, err
+		}
+		defer rc.Close()
+		return io.ReadAll(rc)
+	}
+	return nil, fmt.Errorf("fs_write needs data_b64 (one chunk at offset), text, file or blob")
+}
+
+// fsWriteAll writes data as the whole file: chunk 0 truncates, each chunk carries its offset, so a chunk the link
+// dropped (no answer while the link is busy) is simply sent again.
+func (d *Driver) fsWriteAll(ctx context.Context, l device.Link, p string, data []byte) (int, error) {
+	off := 0
+	for first := true; first || off < len(data); first = false {
+		end := off + fsMaxChunk
+		if end > len(data) {
+			end = len(data)
+		}
+		flags := uint32(0)
+		if off == 0 {
+			flags = 1
+		}
+		payload := append(append(append(le32(uint32(off)), le32(flags)...), le32(uint32(len(p)))...), p...)
+		payload = append(payload, data[off:end]...)
+		var err error
+		for try := 0; try < 5; try++ {
+			if _, err = d.fsRequest(ctx, l, fsOpWrite, payload); err == nil || ctx.Err() != nil {
+				break
+			}
+		}
+		if err != nil {
+			return off, err
+		}
+		off = end
+	}
+	return off, nil
 }

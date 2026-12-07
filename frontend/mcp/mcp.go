@@ -112,11 +112,15 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 	})
 	h := handler{mgr}
 
-	// op tools: the union of every device's ops
+	// op tools: the union of every device's ops, and of an op's params across the devices that have it (the first
+	// device's spec alone hid the others' params: one driver's fs_write offset/data_b64 behind another's blob/file)
 	specs := map[string]device.OpSpec{}
 	for _, s := range mgr.All() {
 		for _, o := range s.Ops() {
-			if _, ok := specs[o.Name]; !ok {
+			if have, ok := specs[o.Name]; ok {
+				specs[o.Name] = mergeOpSpec(have, o)
+			} else {
+				o.Params = append([]device.Param(nil), o.Params...)
 				specs[o.Name] = o
 			}
 		}
@@ -311,4 +315,31 @@ func blobImage(st *store.Store, res any) mcp.Content {
 		return nil
 	}
 	return &mcp.ImageContent{Data: data, MIMEType: "image/png"}
+}
+
+// mergeOpSpec: one tool for an op that several device types implement. Params are the union (the first spec's
+// description wins); a param stays required only when every device requires it.
+func mergeOpSpec(a, b device.OpSpec) device.OpSpec {
+	inB := map[string]device.Param{}
+	for _, p := range b.Params {
+		inB[p.Name] = p
+	}
+	seen := map[string]bool{}
+	for i := range a.Params {
+		p := &a.Params[i]
+		seen[p.Name] = true
+		if q, ok := inB[p.Name]; !ok || !q.Required {
+			p.Required = false
+		}
+	}
+	for _, p := range b.Params {
+		if !seen[p.Name] {
+			p.Required = false
+			a.Params = append(a.Params, p)
+		}
+	}
+	if b.Reboots {
+		a.Reboots = true
+	}
+	return a
 }
