@@ -30,3 +30,12 @@ func TestMergeOpSpec(t *testing.T) {
 		}
 	}
 }
+
+// Waits beyond what a client without progress notifications waits for are capped; shorter ones are kept.
+func TestCapWaits(t *testing.T) {
+	m := map[string]any{"timeout_s": float64(800), "wait_timeout_s": float64(60)}
+	capWaits(m)
+	if m["timeout_s"] != float64(mcpMaxWait) || m["wait_timeout_s"] != float64(60) {
+		t.Fatalf("got %v", m)
+	}
+}

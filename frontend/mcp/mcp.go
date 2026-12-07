@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -160,7 +161,12 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 				delete(m, "device")
 				inline, _ := m["inline"].(bool)
 				delete(m, "inline")
+				if r.Params.GetProgressToken() == nil {
+					capWaits(m)
+				}
+				stop := keepAlive(ctx, r)
 				res, err := mgr.Exec(ctx, s, "mcp", o.Name, device.Args(m))
+				stop()
 				out, rerr := result(res, err)
 				if err == nil && hasBlob && inline {
 					if img := blobImage(mgr.Store, res); img != nil {
@@ -342,4 +348,47 @@ func mergeOpSpec(a, b device.OpSpec) device.OpSpec {
 		a.Reboots = true
 	}
 	return a
+}
+
+// keepAliveEvery: the progress interval for a long op (a push, wait_for, wait_boot); clients that reset their call
+// timeout on progress then wait out the op's own limit instead of their default one.
+const keepAliveEvery = 20 * time.Second
+
+// keepAlive sends progress notifications while an op runs, when the client asked for them (a progress token).
+// The returned func stops it.
+func keepAlive(ctx context.Context, r *mcp.CallToolRequest) func() {
+	tok := r.Params.GetProgressToken()
+	if tok == nil || r.Session == nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	go func() {
+		t := time.NewTicker(keepAliveEvery)
+		defer t.Stop()
+		for n := 1; ; n++ {
+			select {
+			case <-done:
+				return
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				_ = r.Session.NotifyProgress(ctx, &mcp.ProgressNotificationParams{ProgressToken: tok, Progress: float64(n),
+					Message: fmt.Sprintf("%s: running %ds", r.Params.Name, n*int(keepAliveEvery/time.Second))})
+			}
+		}
+	}()
+	return func() { close(done) }
+}
+
+// mcpMaxWait: the longest wait an op takes over MCP from a client without progress notifications. Such a client
+// drops a call after its own fixed timeout (one in use cut calls off between 600 and 800 s, the ops allow 900):
+// a capped wait ends with the op's own "timed out" answer instead, and the caller simply waits again.
+const mcpMaxWait = 480
+
+func capWaits(m map[string]any) {
+	for _, k := range []string{"timeout_s", "wait_timeout_s"} {
+		if v, ok := m[k].(float64); ok && v > mcpMaxWait {
+			m[k] = float64(mcpMaxWait)
+		}
+	}
 }
