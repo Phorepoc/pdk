@@ -111,20 +111,32 @@ func (s *Server) fsRead(w http.ResponseWriter, r *http.Request) {
 	p := cleanPath(r.URL.Query().Get("path"))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", path.Base(p)))
-	var off int64
+	// ?offset= and ?len= read a range (as the fs_read op does); no len = to the end of the file
+	off, start := qInt(r, "offset"), qInt(r, "offset")
+	if off < 0 {
+		off, start = 0, 0
+	}
+	limit := qInt(r, "len")
 	for {
+		chunk := int64(fsChunk)
+		if limit > 0 {
+			if off-start >= limit {
+				return
+			}
+			chunk = min(chunk, limit-(off-start))
+		}
 		// a chunk that fails is asked for again (the phone link drops a request now and then); one that keeps failing
 		// after the first bytes went out aborts the response, so the client sees a broken transfer, not a short file
 		var m map[string]any
 		var err error
 		for try := 0; try < 3; try++ {
-			if m, err = s.fsCall(r.Context(), ss, "fs_read", device.Args{"path": p, "offset": off, "len": fsChunk}); err == nil ||
+			if m, err = s.fsCall(r.Context(), ss, "fs_read", device.Args{"path": p, "offset": off, "len": chunk}); err == nil ||
 				r.Context().Err() != nil {
 				break
 			}
 		}
 		if err != nil {
-			if off == 0 {
+			if off == start {
 				w.Header().Del("Content-Disposition")
 				writeErr(w, 422, err)
 				return
