@@ -95,7 +95,11 @@ func (s *Server) fsList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := cleanPath(r.URL.Query().Get("path"))
-	m, err := s.fsCall(r.Context(), ss, "fs_list", device.Args{"path": p})
+	args := device.Args{"path": p}
+	if pat := r.URL.Query().Get("pattern"); pat != "" { // a name glob (the op filters, case-insensitive)
+		args["pattern"] = pat
+	}
+	m, err := s.fsCall(r.Context(), ss, "fs_list", args)
 	if err != nil {
 		writeErr(w, 422, err)
 		return
