@@ -9,11 +9,13 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -156,7 +158,29 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 				delete(m, "device")
 				inline, _ := m["inline"].(bool)
 				delete(m, "inline")
+				stop := heartbeat(ctx, r)
+				// MCP clients drop a call after about two minutes (the tool call fails with no result): a longer
+				// wait_for runs in slices, and a slice that ends without a match says where to resume
+				var resume uint64
+				clamped := false
+				if o.Name == "wait_for" {
+					if num(m, "timeout_s") > maxMCPWait {
+						m["timeout_s"] = float64(maxMCPWait)
+						clamped = true
+					}
+					if _, ok := m["since_line"]; !ok {
+						resume = uint64(s.Mark())
+						m["since_line"] = float64(resume)
+					} else {
+						resume = uint64(num(m, "since_line"))
+					}
+				}
 				res, err := mgr.Exec(ctx, s, "mcp", o.Name, device.Args(m))
+				stop()
+				if err != nil && clamped && errors.Is(err, context.DeadlineExceeded) {
+					err = fmt.Errorf("no match in this call's %d s (MCP calls are capped); call wait_for again with "+
+						"since_line=%d to keep waiting without missing a line: %w", maxMCPWait, resume, err)
+				}
 				out, rerr := result(res, err)
 				if err == nil && hasBlob && inline {
 					if img := blobImage(mgr.Store, res); img != nil {
@@ -265,6 +289,35 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 		})
 	addStoreTools(srv, mgr, h)
 	return srv
+}
+
+// maxMCPWait: the longest wait_for slice over MCP, under the clients' ~2 minute call limit.
+const maxMCPWait = 100
+
+// heartbeat sends a progress notification every 15 s while a tool call runs, when the client gave a progress token
+// (clients that reset their call timeout on progress then keep long ops alive). The returned func stops it.
+func heartbeat(ctx context.Context, r *mcp.CallToolRequest) func() {
+	tok := r.Params.GetProgressToken()
+	if tok == nil || r.Session == nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	go func() {
+		t := time.NewTicker(15 * time.Second)
+		defer t.Stop()
+		for n := 1; ; n++ {
+			select {
+			case <-done:
+				return
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				_ = r.Session.NotifyProgress(ctx, &mcp.ProgressNotificationParams{ProgressToken: tok,
+					Progress: float64(n), Message: fmt.Sprintf("running, %d s", 15*n)})
+			}
+		}
+	}()
+	return func() { close(done) }
 }
 
 func orEmpty(v any) any {
