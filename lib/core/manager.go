@@ -114,6 +114,14 @@ func (m *Manager) Exec(ctx context.Context, ss *Session, caller, op string, args
 	delete(args, "wait_timeout_s")
 	before := ss.Health().Boot
 	res, err := ss.Exec(ctx, caller, op, args)
+	if err == nil && op == "rearm" {
+		var retries int
+		res, retries, err = m.rearmVerified(ctx, ss, caller, args, before, res)
+		if retries > 0 {
+			res = map[string]any{"result": res, "rearm_retries": retries}
+		}
+		before = ss.Health().Boot - 1
+	}
 	// a screenshot can miss its slot while the link is busy: try again a couple of times before failing the caller
 	for i := 0; err != nil && op == "screenshot" && caller != QuietCaller && i < 2 && ctx.Err() == nil; i++ {
 		time.Sleep(400 * time.Millisecond)
@@ -150,4 +158,50 @@ func (m *Manager) Health() HealthReport {
 		h.Devices = append(h.Devices, dh)
 	}
 	return h
+}
+
+// rearmTries: re-arms sent in all when the phone keeps coming back on slot A.
+const rearmTries = 3
+
+// rearmSlotWait: how long a re-arm waits for the new boot to name its slot (a boot prints it within seconds).
+var rearmSlotWait = 150 * time.Second
+
+// rearmVerified checks where a re-arm landed. The phone answers a re-arm (phlink 'B') before it resets, so the answer
+// cannot tell whether U-Boot then started slot B: now and then (3 of ~25 re-arms in the boot history) the phone said
+// r=0 and came back on slot A all the same, and the next re-arm worked. A boot on slot A after a re-arm is re-armed
+// again, up to rearmTries in all. Returns the op's last result and the number of extra re-arms.
+func (m *Manager) rearmVerified(ctx context.Context, ss *Session, caller string, args device.Args, before int64,
+	res any) (any, int, error) {
+	for try := 1; ; try++ {
+		slot, err := waitSlot(ctx, ss, before, rearmSlotWait)
+		if err != nil || slot != "A" || try >= rearmTries {
+			if err == nil && slot == "A" {
+				return res, try - 1, fmt.Errorf("re-armed %d times, the phone came back on slot A each time", try)
+			}
+			return res, try - 1, nil // (no slot line in time: the boot is reported by the caller's wait)
+		}
+		ss.event(device.Event{Kind: "rearm.retry", Data: map[string]any{"slot_a_boot": ss.Health().Boot, "try": try + 1}})
+		before = ss.Health().Boot
+		if res, err = ss.Exec(ctx, caller, "rearm", args); err != nil {
+			return res, try, err
+		}
+	}
+}
+
+// waitSlot waits for the first boot after `after` to report its slot ("A" or "B").
+func waitSlot(ctx context.Context, ss *Session, after int64, limit time.Duration) (string, error) {
+	deadline := time.Now().Add(limit)
+	for {
+		if h := ss.Health(); h.Boot > after && h.Slot != "" {
+			return h.Slot, nil
+		}
+		if time.Now().After(deadline) {
+			return "", fmt.Errorf("no slot line within %s", limit)
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
 }
