@@ -79,6 +79,24 @@ func (s *Session) Exec(ctx context.Context, caller, op string, args device.Args)
 			return nil, fmt.Errorf("%s: missing required %q", op, p.Name)
 		}
 	}
+	// an argument the op does not declare is an error, not ignored: a misspelt or unsupported option would otherwise
+	// run the op without it and return a plausible but unfiltered result
+	for k := range args {
+		known := false
+		for _, p := range spec.Params {
+			if p.Name == k {
+				known = true
+				break
+			}
+		}
+		if !known {
+			names := make([]string, 0, len(spec.Params))
+			for _, p := range spec.Params {
+				names = append(names, p.Name)
+			}
+			return nil, fmt.Errorf("%s: unknown argument %q (it takes %v)", op, k, names)
+		}
+	}
 	// wait_for does not touch the port, so it does not take the op lock (it can watch an op in progress)
 	exclusive := !logOnly[op]
 	if exclusive {
