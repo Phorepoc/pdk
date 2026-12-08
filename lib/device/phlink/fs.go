@@ -14,6 +14,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -51,8 +52,12 @@ func fsOps() []device.OpSpec {
 	return []device.OpSpec{
 		{Name: "fs_list", Capability: "files",
 			Description: "List a directory on the phone (needs caps 'fs': phfs.exe in the image). path = \"/\" lists the drives, " +
-				"else \"/C:/dir\". Returns {entries:[{name,type:\"d\"|\"f\",size,mtime}]}.",
-			Params: []device.Param{{Name: "path", Type: "string", Required: true, Description: "/ or /C:/dir"}}},
+				"else \"/C:/dir\". pattern = a glob on the names (case-insensitive, as on the phone). " +
+				"Returns {entries:[{name,type:\"d\"|\"f\",size,mtime}]}.",
+			Params: []device.Param{
+				{Name: "path", Type: "string", Required: true, Description: "/ or /C:/dir"},
+				{Name: "pattern", Type: "string", Description: "glob on the entry names, e.g. Freecell*; default all"},
+			}},
 		{Name: "fs_read", Capability: "files",
 			Description: "Read len (default and max 3072) bytes of a file from offset. Returns {data_b64, eof}.",
 			Params: []device.Param{
@@ -178,6 +183,16 @@ func (d *Driver) execFS(ctx context.Context, l device.Link, op string, a device.
 		if err != nil {
 			return nil, true, err
 		}
+		pattern := ""
+		if a.Has("pattern") {
+			if pattern, err = a.String("pattern"); err != nil {
+				return nil, true, err
+			}
+			pattern = strings.ToLower(pattern)
+			if _, err := path.Match(pattern, ""); err != nil {
+				return nil, true, fmt.Errorf("pattern %q: %w", pattern, err)
+			}
+		}
 		data, err := d.fsRequest(ctx, l, fsOpList, []byte(p))
 		if err != nil {
 			return nil, true, err
@@ -190,6 +205,11 @@ func (d *Driver) execFS(ctx context.Context, l device.Link, op string, a device.
 			}
 			size, _ := strconv.ParseInt(f[1], 10, 64)
 			mt, _ := strconv.ParseInt(f[2], 10, 64)
+			if pattern != "" {
+				if ok, _ := path.Match(pattern, strings.ToLower(f[3])); !ok {
+					continue
+				}
+			}
 			entries = append(entries, map[string]any{"name": f[3], "type": f[0], "size": size, "mtime": mt})
 		}
 		return map[string]any{"entries": entries}, true, nil
