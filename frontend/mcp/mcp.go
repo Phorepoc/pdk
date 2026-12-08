@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -207,9 +208,11 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 			if boot < 0 {
 				boot = s.Health().Boot
 			}
-			lines, err := mgr.Store.Lines(store.LineQuery{Device: s.ID, Boot: boot, After: num(m, "after"),
+			// a text search over every boot is bounded in time (the client gives up on a long call): what was found is
+			// returned with the line id the search stopped at
+			lines, stoppedAt, err := mgr.Store.LinesWithin(store.LineQuery{Device: s.ID, Boot: boot, After: num(m, "after"),
 				Before: num(m, "before"), Grep: fmt.Sprint(orEmpty(m["grep"])), Any: splitBar(m["any"]),
-				Exclude: splitBar(m["exclude"]), Limit: min(lim, 2000)})
+				Exclude: splitBar(m["exclude"]), Limit: min(lim, 2000)}, logSearchBudget)
 			if err != nil {
 				return result(nil, err)
 			}
@@ -219,7 +222,11 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 				fmt.Fprintf(&b, "%d b%d %s\n", l.ID, l.Boot, l.Text)
 			}
 			if b.Len() == 0 {
-				b.WriteString("(no lines)")
+				b.WriteString("(no lines)\n")
+			}
+			if stoppedAt > 0 {
+				fmt.Fprintf(&b, "(searched lines %d and newer in %s; for older ones call again with before=%d, or pass boot)\n",
+					stoppedAt, logSearchBudget, stoppedAt)
 			}
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: b.String()}}}, nil
 		})
@@ -312,3 +319,6 @@ func blobImage(st *store.Store, res any) mcp.Content {
 	}
 	return &mcp.ImageContent{Data: data, MIMEType: "image/png"}
 }
+
+// logSearchBudget bounds a log_lines text search over every boot (MCP clients drop calls after about two minutes)
+const logSearchBudget = 30 * time.Second
