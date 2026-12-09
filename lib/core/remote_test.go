@@ -68,7 +68,7 @@ func TestInputOps(t *testing.T) {
 	if _, err := r.s.Exec(c, "test", "touch", device.Args{"x": float64(400), "y": float64(10)}); err == nil {
 		t.Fatal("off-screen touch accepted")
 	}
-	if _, err := r.s.Exec(c, "test", "text", device.Args{"text": "a1"}); err != nil {
+	if _, err := r.s.Exec(c, "test", "text", device.Args{"text": "a1B"}); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(100 * time.Millisecond)
@@ -77,6 +77,10 @@ func TestInputOps(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("input %q missing %q", got, want)
 		}
+	}
+	// a capital: RIGHT shift around the letter -- S60 takes the left shift (0x12) as the edit key (opens a menu)
+	if !strings.Contains(got, "K 13 0|K 42 0|K 42 1|K 13 1") || strings.Contains(got, "K 12 ") {
+		t.Errorf("capital typed as %q", got)
 	}
 	v, err := r.s.Exec(c, "test", "version", nil)
 	if err != nil || v.(phlink.Version).Proto != 3 {

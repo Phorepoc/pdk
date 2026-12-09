@@ -372,7 +372,9 @@ func textKey(r rune) (code uint32, shift bool, err error) {
 
 // typeKey presses one key, holding Shift around it when asked, with the pacing the text op has always used.
 func (d *Driver) typeKey(ctx context.Context, l device.Link, code uint32, shift bool) error {
-	const shiftCode = 0x12 // EStdKeyLeftShift
+	// EStdKeyRightShift: S60 takes the LEFT shift (0x12) as the edit (pencil) key -- a capital typed with it opened the
+	// editor's edit menu, which then swallowed the rest of the text ("Ada" -> "A" + menu)
+	const shiftCode = 0x13
 	if shift {
 		if err := d.press(ctx, l, shiftCode, "down", 0); err != nil {
 			return err
