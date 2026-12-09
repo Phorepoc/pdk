@@ -440,11 +440,19 @@ def compile_registration(key: str, m, rom: str) -> None:
         for rss in [b["rss"] for b in m.resource_blocks if _is_registration(m, b)]:
             rsc = os.path.join(PLUGINS_DIR, os.path.splitext(rom)[0] + ".rsc")
             os.makedirs(os.path.dirname(rsc), exist_ok=True)
+            # rss_delta applies to a registration as to any resource (a board/OURS copy with an added implementation);
+            # the original's directory stays on the include path
+            extra_inc = []
+            delta = C.COMPONENTS[key].get("rss_delta", {}).get(os.path.basename(rss).lower())
+            if delta:
+                extra_inc = [os.path.dirname(rss)]
+                rss = rpath(delta)
+                print(f"  registration delta: {os.path.basename(rss)} <- {delta}")
             # the REAL rcomp when built (handles any registration, e.g. CDL's opaque
             # data); tools/ecom_rsc.py (REGISTRY_INFO only) as the no-host-tools fallback
             ok = False
             if os.path.isfile(RSC.RCOMP):
-                ok, log = RSC.compile_rss(rss, rsc, None, incs=[rpath(x) for x in C.COMPONENTS[key].get("rsc_incs", [])] + m.userinc + m.sysinc + [CASEFIX])
+                ok, log = RSC.compile_rss(rss, rsc, None, incs=[rpath(x) for x in C.COMPONENTS[key].get("rsc_incs", [])] + extra_inc + m.userinc + m.sysinc + [CASEFIX])
                 if ok:
                     print(f"  registration: {os.path.basename(rss)} -> "
                           f"{_rel_build(rsc)} (rcomp, {os.path.getsize(rsc)} B)")
