@@ -13,6 +13,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -90,6 +91,7 @@ func remoteOps() []device.OpSpec {
 				{Name: "which", Type: "int", Description: "0 = OS screen (default), 1 = panel layer, 2 = composite"},
 				{Name: "store", Type: "bool", Description: "keep it in the history (default true)"},
 				{Name: "live", Type: "bool", Description: "live view (with store=false): only changed 32x32 tiles cross the link, LZ4-compressed (protocol 3); an older image falls back to a full capture"},
+				{Name: "out", Type: "file", Description: "also save the PNG to this server path"},
 			}},
 		{Name: "key", Capability: "input",
 			Description: "Press a key. key = a name (lsk, rsk, select, menu, green, red, power, up/down/left/right, enter, " +
@@ -161,11 +163,18 @@ type Shot struct {
 	Seconds float64 `json:"seconds"`
 	Tiles   int     `json:"tiles,omitempty"` // live view: tiles carried by this frame
 	Key     bool    `json:"key,omitempty"`   // live view: a keyframe (every tile)
-	Data    []byte  `json:"-"`               // the PNG itself when not stored (live view)
+	Out     string  `json:"out,omitempty"`   // the server path the PNG was also saved to (out=)
+	Data    []byte  `json:"-"`               // the PNG itself (the live view takes it; out= writes it)
 }
 
 // PNGBytes lets the API's live view (GET .../frame) take the image without a blob (any driver can implement it).
-func (s Shot) PNGBytes() []byte { return s.Data }
+// A stored shot is served from its blob (Data is kept only for out=).
+func (s Shot) PNGBytes() []byte {
+	if s.Blob != "" {
+		return nil
+	}
+	return s.Data
+}
 
 func (d *Driver) screenshot(ctx context.Context, l device.Link, which uint32, store bool) (Shot, error) {
 	frames, stop := l.Frames()
@@ -249,7 +258,7 @@ func (d *Driver) screenshot(ctx context.Context, l device.Link, which uint32, st
 				if err != nil {
 					return Shot{}, err
 				}
-				return Shot{Blob: sha, Width: w, Height: h, Wire: wire, PNG: buf.Len(), Seconds: time.Since(t0).Seconds()}, nil
+				return Shot{Blob: sha, Width: w, Height: h, Wire: wire, PNG: buf.Len(), Seconds: time.Since(t0).Seconds(), Data: buf.Bytes()}, nil
 			}
 		}
 	}
@@ -594,6 +603,14 @@ func (d *Driver) execRemote(ctx context.Context, l device.Link, op string, a dev
 			return s, true, err
 		}
 		s, err := d.screenshot(ctx, l, uint32(which), store)
+		if err == nil {
+			if out := str("out"); out != "" {
+				if err := os.WriteFile(out, s.Data, 0o644); err != nil {
+					return nil, true, err
+				}
+				s.Out = out
+			}
+		}
 		return s, true, err
 	case "key":
 		code, err := keyCode(str("key"))

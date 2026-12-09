@@ -193,6 +193,45 @@ type LineQuery struct {
 	Any     []string
 	Exclude []string
 	Limit   int
+	// Floor: only ids above it, like After but keeping the newest-first selection (LinesWithin's windows)
+	Floor int64
+}
+
+// lineWindow: the ids LinesWithin searches per step (a variable for the tests)
+var lineWindow int64 = 2_000_000
+
+// LinesWithin is Lines for an interactive caller. A text filter over every boot walks the whole table when the text
+// is rare: the newest Limit matches are only known once each older line was checked. It scans newest first in id
+// windows and stops at the deadline; stoppedAt > 0 then says lines below that id were not searched (ask again with
+// Before = stoppedAt). Cheap queries (one boot, After paging, no text filter) are plain Lines.
+func (s *Store) LinesWithin(q LineQuery, budget time.Duration) (lines []Line, stoppedAt int64, err error) {
+	if q.Boot > 0 || q.After > 0 || (q.Grep == "" && len(q.Any) == 0) {
+		lines, err = s.Lines(q)
+		return lines, 0, err
+	}
+	top := q.Before // exclusive
+	if top <= 0 {
+		if err := s.rd.QueryRow(`SELECT COALESCE(MAX(id), 0) + 1 FROM lines WHERE device=?`, q.Device).Scan(&top); err != nil {
+			return nil, 0, err
+		}
+	}
+	limit := clamp(q.Limit, 500, 10000)
+	deadline := time.Now().Add(budget)
+	for top > 1 && len(lines) < limit {
+		floor := max(top-1-lineWindow, 0)
+		w := q
+		w.Before, w.Floor, w.Limit = top, floor, limit-len(lines)
+		part, err := s.Lines(w)
+		if err != nil {
+			return nil, 0, err
+		}
+		lines = append(part, lines...)
+		top = floor + 1
+		if top > 1 && len(lines) < limit && time.Now().After(deadline) {
+			return lines, top, nil
+		}
+	}
+	return lines, 0, nil
 }
 
 func (s *Store) Lines(q LineQuery) ([]Line, error) {
@@ -205,6 +244,10 @@ func (s *Store) Lines(q LineQuery) ([]Line, error) {
 	if q.After > 0 {
 		where = append(where, "id>?")
 		args = append(args, q.After)
+	}
+	if q.Floor > 0 {
+		where = append(where, "id>?")
+		args = append(args, q.Floor)
 	}
 	if q.Before > 0 {
 		where = append(where, "id<?")

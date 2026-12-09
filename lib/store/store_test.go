@@ -46,3 +46,56 @@ func TestWriteDuringOpenRead(t *testing.T) {
 		t.Fatalf("Lines after the write: %v %v", got, err)
 	}
 }
+
+func TestLinesWithin(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var batch []Line
+	for i := 0; i < 1000; i++ {
+		text := "noise"
+		if i%97 == 0 {
+			text = "rare marker"
+		}
+		batch = append(batch, Line{Device: "d", Boot: int64(1 + i/300), Text: text})
+	}
+	if err := s.AddLines(batch); err != nil {
+		t.Fatal(err)
+	}
+	defer func(w int64) { lineWindow = w }(lineWindow)
+	lineWindow = 64 // many windows
+	q := LineQuery{Device: "d", Grep: "rare", Limit: 5}
+	want, err := s.Lines(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, stopped, err := s.LinesWithin(q, time.Minute)
+	if err != nil || stopped != 0 {
+		t.Fatalf("LinesWithin: err %v stopped %d", err, stopped)
+	}
+	if len(got) != len(want) || len(got) != 5 {
+		t.Fatalf("got %d lines, want %d (5)", len(got), len(want))
+	}
+	for i := range got {
+		if got[i].ID != want[i].ID {
+			t.Fatalf("line %d: id %d, want %d", i, got[i].ID, want[i].ID)
+		}
+	}
+	// a zero budget: one window, then the id the search stopped at
+	got, stopped, err = s.LinesWithin(LineQuery{Device: "d", Grep: "rare", Limit: 50}, 0)
+	if err != nil || stopped == 0 || len(got) == 0 && stopped > 1000 {
+		t.Fatalf("zero budget: err %v stopped %d lines %d", err, stopped, len(got))
+	}
+	for _, l := range got {
+		if l.ID < stopped {
+			t.Fatalf("line %d below the reported stop %d", l.ID, stopped)
+		}
+	}
+	// continuing below the stop finds the rest
+	rest, _, err := s.LinesWithin(LineQuery{Device: "d", Grep: "rare", Limit: 50, Before: stopped}, time.Minute)
+	if err != nil || len(rest)+len(got) != 11 {
+		t.Fatalf("continue: err %v, %d + %d lines, want 11", err, len(rest), len(got))
+	}
+}

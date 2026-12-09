@@ -114,13 +114,18 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 	})
 	h := handler{mgr}
 
-	// op tools: the union of every device's ops
+	// op tools: the union of every device's ops. Drivers name ops alike with different parameters (threads: phlink
+	// takes symbols/filter, gpd wait_s), so one tool carries every variant: each parameter says which devices take it,
+	// and an op some devices lack names the ones that have it.
 	specs := map[string]device.OpSpec{}
-	for _, s := range mgr.All() {
+	variants := map[string][]opVariant{}
+	devices := mgr.All()
+	for _, s := range devices {
 		for _, o := range s.Ops() {
 			if _, ok := specs[o.Name]; !ok {
 				specs[o.Name] = o
 			}
+			variants[o.Name] = append(variants[o.Name], opVariant{s.ID, o})
 		}
 	}
 	names := make([]string, 0, len(specs))
@@ -130,17 +135,8 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 	sort.Strings(names)
 	for _, n := range names {
 		o := specs[n]
-		props := map[string]any{"device": deviceProp()}
-		var req []string
-		for _, p := range o.Params {
-			sc := schemaType(p.Type)
-			sc["description"] = p.Description
-			props[p.Name] = sc
-			if p.Required {
-				req = append(req, p.Name)
-			}
-		}
-		desc := o.Description
+		props, req, desc := mergeOpVariants(variants[n], len(devices))
+		props["device"] = deviceProp()
 		if o.Reboots {
 			desc += " (The phone resets: the link drops and comes back; pass wait to get the new boot's report, or use wait_boot.)"
 		}
@@ -231,9 +227,11 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 			if boot < 0 {
 				boot = s.Health().Boot
 			}
-			lines, err := mgr.Store.Lines(store.LineQuery{Device: s.ID, Boot: boot, After: num(m, "after"),
+			// a text search over every boot is bounded in time (the client gives up on a long call): what was found is
+			// returned with the line id the search stopped at
+			lines, stoppedAt, err := mgr.Store.LinesWithin(store.LineQuery{Device: s.ID, Boot: boot, After: num(m, "after"),
 				Before: num(m, "before"), Grep: fmt.Sprint(orEmpty(m["grep"])), Any: splitBar(m["any"]),
-				Exclude: splitBar(m["exclude"]), Limit: min(lim, 2000)})
+				Exclude: splitBar(m["exclude"]), Limit: min(lim, 2000)}, logSearchBudget)
 			if err != nil {
 				return result(nil, err)
 			}
@@ -243,7 +241,11 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 				fmt.Fprintf(&b, "%d b%d %s\n", l.ID, l.Boot, l.Text)
 			}
 			if b.Len() == 0 {
-				b.WriteString("(no lines)")
+				b.WriteString("(no lines)\n")
+			}
+			if stoppedAt > 0 {
+				fmt.Fprintf(&b, "(searched lines %d and newer in %s; for older ones call again with before=%d, or pass boot)\n",
+					stoppedAt, logSearchBudget, stoppedAt)
 			}
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: b.String()}}}, nil
 		})
@@ -364,4 +366,71 @@ func blobImage(st *store.Store, res any) mcp.Content {
 		return nil
 	}
 	return &mcp.ImageContent{Data: data, MIMEType: "image/png"}
+}
+
+// logSearchBudget bounds a log_lines text search over every boot (MCP clients drop calls after about two minutes)
+const logSearchBudget = 30 * time.Second
+
+// opVariant: one device's definition of an op.
+type opVariant struct {
+	dev  string
+	spec device.OpSpec
+}
+
+// mergeOpVariants: one tool schema for an op several devices define. A parameter is required only when every variant
+// requires it; one that only some devices take says which; differing descriptions are given per device; an op not every
+// device has names the devices that have it.
+func mergeOpVariants(vs []opVariant, nDevices int) (props map[string]any, req []string, desc string) {
+	props = map[string]any{}
+	takers := map[string][]string{}
+	required := map[string]int{}
+	var order []string
+	for _, v := range vs {
+		for _, p := range v.spec.Params {
+			if _, ok := props[p.Name]; !ok {
+				sc := schemaType(p.Type)
+				sc["description"] = p.Description
+				props[p.Name] = sc
+				order = append(order, p.Name)
+			}
+			takers[p.Name] = append(takers[p.Name], v.dev)
+			if p.Required {
+				required[p.Name]++
+			}
+		}
+	}
+	for _, name := range order {
+		if len(takers[name]) < len(vs) {
+			sc := props[name].(map[string]any)
+			sc["description"] = fmt.Sprintf("%s (only: %s)", sc["description"], strings.Join(takers[name], ", "))
+		}
+		if required[name] == len(vs) {
+			req = append(req, name)
+		}
+	}
+	descs := map[string][]string{}
+	var dorder []string
+	for _, v := range vs {
+		if _, ok := descs[v.spec.Description]; !ok {
+			dorder = append(dorder, v.spec.Description)
+		}
+		descs[v.spec.Description] = append(descs[v.spec.Description], v.dev)
+	}
+	if len(dorder) == 1 {
+		desc = dorder[0]
+	} else {
+		var parts []string
+		for _, d := range dorder {
+			parts = append(parts, strings.Join(descs[d], ", ")+": "+d)
+		}
+		desc = strings.Join(parts, " | ")
+	}
+	if len(vs) < nDevices {
+		var have []string
+		for _, v := range vs {
+			have = append(have, v.dev)
+		}
+		desc += " (Devices: " + strings.Join(have, ", ") + ".)"
+	}
+	return props, req, desc
 }
