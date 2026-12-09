@@ -113,6 +113,7 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	upgrading := watchUpgrade(ctx, stop) // phonelab.next.exe dropped beside the exe = restart into it
 
 	a := &rest.Server{M: m, Token: cfg.Token}
 	spa, _ := fs.Sub(webui.Dist, "dist")
@@ -152,6 +153,9 @@ func main() {
 		log.Fatal(err)
 	}
 	time.Sleep(300 * time.Millisecond) // let the line writers flush
+	if *upgrading {
+		doUpgrade()
+	}
 }
 
 func firstNonEmpty(a ...string) string {
