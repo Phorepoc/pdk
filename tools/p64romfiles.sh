@@ -20,6 +20,8 @@
 #   P64_CHECKOUTS     the build's git checkouts, ':'-separated (pdk, core, the adaptations)
 #   PHOREPOC_RECORD_REPOS   further "repo <name> <commit>" lines (p64record.sh)
 #   P64_ROM_ARGS      further p64rom.py arguments (--builtin-device ...)
+#   P64_EXTRA_ARGS    further args files (':'-separated, the same option/value lines), appended to the ROM's:
+#                     files of other repositories' prepare recipes (SoP64: <build>/sop64/rom.args, the 32-bit DLLs)
 #   P64_WORK          the work directory (default: OUT.bin's directory + /p64work)
 set -euo pipefail
 # a failing step names itself (a tool that exits without a message would otherwise leave only the exit status)
@@ -63,6 +65,12 @@ while read -r d; do
   esac
   DEV+=(--builtin-device "$d=$id")
 done < "$W/devices.txt"
+IFS=: read -r -a EXTRA <<< "${P64_EXTRA_ARGS:-}"
+for x in "${EXTRA[@]}"; do
+  [ -n "$x" ] || continue
+  [ -f "$x" ] || { echo "p64romfiles: P64_EXTRA_ARGS: no $x" >&2; exit 1; }
+  cat "$x" >> "$W/rom.args"; echo "p64romfiles: + $(grep -c -- "^--" "$x") entries from $x"
+done
 # shellcheck disable=SC2086
 python3 "$T/p64rom.py" "$W/rom.args" "$OUT" --images "$P64_IMAGES" --omit "$T/p64omit/$P64_ARCH.omit" \
   --list "$W/rom.lst" "${DEV[@]}" ${P64_ROM_ARGS:-} | grep -v ' omitted' || true
