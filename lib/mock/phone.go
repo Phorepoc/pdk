@@ -534,7 +534,11 @@ func (p *port) uploadDone() {
 	}
 	ph.mu.Lock()
 	ph.SlotB = p.upBuf
-	ph.Armed = true
+	if ph.LoseArms > 0 { // the upload's arm is lost the same way as a re-arm's
+		ph.LoseArms--
+	} else {
+		ph.Armed = true
+	}
 	ph.mu.Unlock()
 	p.emit(fmt.Sprintf("phlink: UPLOAD OK len=%08x sum=%08x\n", p.upLen, sum))
 }

@@ -115,3 +115,23 @@ func TestRearmRetriesWhenSlotALanded(t *testing.T) {
 		t.Fatalf("landed on slot %q", h.Slot)
 	}
 }
+
+func TestPushRearmsWhenSlotALanded(t *testing.T) {
+	r := newRig(t, 30)
+	p := filepath.Join(t.TempDir(), "symbian.img")
+	if err := os.WriteFile(p, make([]byte, 4096), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.ph.LoseArms = 1
+	res, err := r.m.Exec(ctx(t, 60*time.Second), r.s, "test", "push", device.Args{"file": p, "unverified": true,
+		"wait": "running slot B", "wait_timeout_s": 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inner, ok := res.(map[string]any)["result"].(map[string]any); !ok || inner["rearm_retries"] != 1 {
+		t.Fatalf("result %+v", res)
+	}
+	if h := r.s.Health(); h.Slot != "B" {
+		t.Fatalf("landed on slot %q", h.Slot)
+	}
+}

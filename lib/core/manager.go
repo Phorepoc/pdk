@@ -114,9 +114,9 @@ func (m *Manager) Exec(ctx context.Context, ss *Session, caller, op string, args
 	delete(args, "wait_timeout_s")
 	before := ss.Health().Boot
 	res, err := ss.Exec(ctx, caller, op, args)
-	if err == nil && op == "rearm" {
+	if err == nil && (op == "rearm" || op == "push" && args["reboot"] != false) {
 		var retries int
-		res, retries, err = m.rearmVerified(ctx, ss, caller, args, before, res)
+		res, retries, err = m.rearmVerified(ctx, ss, caller, op, args, before, res)
 		if retries > 0 {
 			res = map[string]any{"result": res, "rearm_retries": retries}
 		}
@@ -170,8 +170,13 @@ var rearmSlotWait = 150 * time.Second
 // cannot tell whether U-Boot then started slot B: now and then (3 of ~25 re-arms in the boot history) the phone said
 // r=0 and came back on slot A all the same, and the next re-arm worked. A boot on slot A after a re-arm is re-armed
 // again, up to rearmTries in all. Returns the op's last result and the number of extra re-arms.
-func (m *Manager) rearmVerified(ctx context.Context, ss *Session, caller string, args device.Args, before int64,
+// A push that reboots arms slot B the same way (and was seen landing on slot A too, boot 4329): it is checked alike,
+// its retries are plain re-arms (the image is already written).
+func (m *Manager) rearmVerified(ctx context.Context, ss *Session, caller, op string, args device.Args, before int64,
 	res any) (any, int, error) {
+	if op != "rearm" {
+		args = device.Args{}
+	}
 	for try := 1; ; try++ {
 		slot, err := waitSlot(ctx, ss, before, rearmSlotWait)
 		if err != nil || slot != "A" || try >= rearmTries {
