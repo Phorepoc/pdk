@@ -32,6 +32,9 @@ type Phone struct {
 	Armed   bool
 	Boots   int
 	FailSum bool // make the next upload fail its check
+	// LoseArms: the next n re-arms answer r=0 and reset, but the phone comes back on slot A (seen on a real phone:
+	// the re-arm reported success, U-Boot still started slot A)
+	LoseArms int
 
 	Proto1  bool     // behave like an image without protocol v2 (no V/S/K/T)
 	Screen  []uint32 // XRGB8888 framebuffer served by 'S'
@@ -376,7 +379,9 @@ func (p *port) command() {
 		p.in = p.in[:0]
 		ph.mu.Lock()
 		ok := ph.SlotB != nil
-		if ok {
+		if ok && ph.LoseArms > 0 {
+			ph.LoseArms--
+		} else if ok {
 			ph.Armed = true
 		}
 		ph.mu.Unlock()
@@ -529,7 +534,11 @@ func (p *port) uploadDone() {
 	}
 	ph.mu.Lock()
 	ph.SlotB = p.upBuf
-	ph.Armed = true
+	if ph.LoseArms > 0 { // the upload's arm is lost the same way as a re-arm's
+		ph.LoseArms--
+	} else {
+		ph.Armed = true
+	}
 	ph.mu.Unlock()
 	p.emit(fmt.Sprintf("phlink: UPLOAD OK len=%08x sum=%08x\n", p.upLen, sum))
 }
