@@ -35,7 +35,20 @@ type fsDriver struct {
 
 func (d *fsDriver) Name() string { return "fake" }
 func (d *fsDriver) Ops() []device.OpSpec {
-	return []device.OpSpec{{Name: "fs_list"}, {Name: "fs_read"}, {Name: "fs_write"}, {Name: "fs_delete"}}
+	// the parameters a real driver declares (Exec rejects undeclared arguments)
+	prm := func(names ...string) []device.Param {
+		ps := make([]device.Param, len(names))
+		for i, n := range names {
+			ps[i] = device.Param{Name: n}
+		}
+		return ps
+	}
+	return []device.OpSpec{
+		{Name: "fs_list", Params: prm("path", "pattern")},
+		{Name: "fs_read", Params: prm("path", "offset", "len")},
+		{Name: "fs_write", Params: prm("path", "offset", "data_b64", "truncate")},
+		{Name: "fs_delete", Params: prm("path")},
+	}
 }
 func (d *fsDriver) BootStart(string) bool          { return false }
 func (d *fsDriver) Classify(string) []device.Event { return nil }

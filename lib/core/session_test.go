@@ -112,6 +112,14 @@ func TestPeekPokeDump(t *testing.T) {
 	}
 }
 
+func TestUnknownArgumentIsAnError(t *testing.T) {
+	r := newRig(t, 50)
+	_, err := r.s.Exec(ctx(t, 5*time.Second), "test", "peek", device.Args{"addr": "0x01ca0000", "cnt": float64(4)})
+	if err == nil || !strings.Contains(err.Error(), `unknown argument "cnt"`) {
+		t.Fatalf("a misspelt argument ran the op: %v", err)
+	}
+}
+
 func TestPushRebootsIntoSlotB(t *testing.T) {
 	r := newRig(t, 30)
 	img := make([]byte, 300000+3) // odd size: exercises the zero padding
