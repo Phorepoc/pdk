@@ -158,6 +158,9 @@ runs:
           # a board file's NOLAYER: repositories checked out for their recipes and files only, no layer of the build
           # (the 64-bit boards: the kernel repositories and the 32-bit board's own repository)
           echo "PHOREPOC_ADAPTATIONS=$(for r in ${{ steps.repos.outputs.list }}; do case " pdk core ${{ steps.repos.outputs.nolayer }} " in *" $r "*) ;; *) printf '%s:' "$PWD/$r" ;; esac; done | sed 's/:$//')"
+          # every board repository but pdk and core, NOLAYER ones too: the ones whose prepare recipes run (a NOLAYER
+          # repository is checked out for its recipes: SoP64's makes the 64-bit image's 32-bit library set)
+          echo "PHOREPOC_RECIPE_REPOS=$(for r in ${{ steps.repos.outputs.list }}; do case " pdk core " in *" $r "*) ;; *) printf '%s:' "$PWD/$r" ;; esac; done | sed 's/:$//')"
           echo "OWNER=$(echo '${{ github.repository_owner }}' | tr A-Z a-z)"
         } >> "$GITHUB_ENV"
         mkdir -p build

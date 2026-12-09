@@ -207,7 +207,7 @@ jobs:
 
       - name: The repositories' prepare recipes (recipes/prepare.sh)
         run: |
-          for r in $(echo "$PHOREPOC_ADAPTATIONS" | tr : ' '); do
+          for r in $(echo "${PHOREPOC_RECIPE_REPOS:-$PHOREPOC_ADAPTATIONS}" | tr : ' '); do
             [ -f "$r/recipes/prepare.sh" ] || continue
             echo "== $(basename "$r")"; (cd "$r" && bash recipes/prepare.sh)
           done
