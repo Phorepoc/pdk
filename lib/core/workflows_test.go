@@ -128,7 +128,8 @@ func TestPushRearmsWhenSlotALanded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if inner, ok := res.(map[string]any)["result"].(map[string]any); !ok || inner["rearm_retries"] != 1 {
+	// at least one re-arm (how many depends on how the push armed: upload or delta + re-arm), and it ends on slot B
+	if inner, ok := res.(map[string]any)["result"].(map[string]any); !ok || inner["rearm_retries"] == nil || inner["rearm_retries"].(int) < 1 {
 		t.Fatalf("result %+v", res)
 	}
 	if h := r.s.Health(); h.Slot != "B" {
