@@ -13,6 +13,7 @@ import (
 // z:\resource\versions\build.txt (plain text, so it can be found in the image bytes).
 type Provenance struct {
 	Board string            `json:"board"`
+	Arch  string            `json:"arch,omitempty"` // the image's architecture when the board builds several (arm64)
 	Date  string            `json:"date"`
 	Repos map[string]string `json:"repos"` // repository -> commit ("+dirty" = uncommitted changes in its checkout)
 	Dirty []string          `json:"dirty,omitempty"`
@@ -49,6 +50,8 @@ func ReadProvenance(img []byte) (*Provenance, error) {
 		switch {
 		case len(f) == 2 && f[0] == "board":
 			p.Board = f[1]
+		case len(f) == 2 && f[0] == "arch":
+			p.Arch = f[1]
 		case len(f) == 2 && f[0] == "date":
 			p.Date = f[1]
 		case len(f) == 3 && f[0] == "repo":

@@ -27,8 +27,10 @@ import (
 
 // baseSource answers the questions the check needs from the public repositories.
 type baseSource interface {
-	// BoardLock returns repository -> pinned commit from the public board.lock of the board repository repo.
-	BoardLock(repo string) (map[string]string, error)
+	// BoardLock returns repository -> pinned commit from the public lock of the board repository repo: board-<arch>.lock
+	// when arch is set and the board has one (its image for that architecture builds from it, as the CI's board-setup
+	// reads <conf>.lock), else board.lock.
+	BoardLock(repo, arch string) (map[string]string, error)
 	// Contains reports whether commit head contains commit pin in repository repo (pin == head, or pin is an ancestor).
 	Contains(repo, pin, head string) (bool, error)
 }
@@ -48,7 +50,7 @@ func checkBase(p *Provenance, src baseSource) error {
 	if boardRepo == "" {
 		return fmt.Errorf("the build record lists no repository of board %s, so its base cannot be checked", p.Board)
 	}
-	lock, err := src.BoardLock(boardRepo)
+	lock, err := src.BoardLock(boardRepo, p.Arch)
 	if err != nil {
 		return fmt.Errorf("cannot read the %s board.lock to check the image's base: %v", p.Board, err)
 	}
@@ -142,7 +144,17 @@ var (
 	ghToken     string
 )
 
-func (g *githubBase) BoardLock(repo string) (map[string]string, error) {
+func (g *githubBase) BoardLock(repo, arch string) (map[string]string, error) {
+	if arch != "" {
+		b, code, err := g.get(repo+"/contents/board-"+arch+".lock?ref=main", "application/vnd.github.raw")
+		if err != nil {
+			return nil, err
+		}
+		if code == 200 {
+			return parseLock(string(b)), nil
+		}
+		// 404: the board has one lock for every architecture
+	}
 	b, code, err := g.get(repo+"/contents/board.lock?ref=main", "application/vnd.github.raw")
 	if err != nil {
 		return nil, err

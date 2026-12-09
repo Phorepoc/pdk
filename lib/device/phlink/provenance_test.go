@@ -16,11 +16,26 @@ func img(record string) []byte {
 // fakeBase: the board pins core at c2; core's history is c1 -> c2 -> c3
 type fakeBase struct{}
 
-func (fakeBase) BoardLock(repo string) (map[string]string, error) {
+func (fakeBase) BoardLock(repo, arch string) (map[string]string, error) {
 	if repo != "adapt-exampleboard" {
 		return nil, fmt.Errorf("no repository %s", repo)
 	}
+	if arch == "arm64" { // board-arm64.lock: the 64-bit image also pins its kernel line
+		return map[string]string{"core": "c2", "pdk": "p1", "kernel-lp64": "k1"}, nil
+	}
 	return map[string]string{"core": "c2", "pdk": "p1"}, nil
+}
+
+// an arm64 image is checked against board-arm64.lock, a 32-bit one against board.lock
+func TestProvenanceArchLock(t *testing.T) {
+	rec := "PHOREPOC-BUILD v1\nboard exampleboard\narch arm64\nrepo core c2\nrepo pdk p1\nrepo adapt-exampleboard a1\nEND\n"
+	if _, err := checkProvenance(img(rec), false, fakeBase{}); err == nil || !strings.Contains(err.Error(), "kernel-lp64 (not in the build record)") {
+		t.Fatalf("arm64 record without its kernel line: %v", err)
+	}
+	rec = strings.Replace(rec, "repo pdk p1", "repo pdk p1\nrepo kernel-lp64 k1", 1)
+	if p, err := checkProvenance(img(rec), false, fakeBase{}); err != nil || p.Arch != "arm64" || p.Base != "current" {
+		t.Fatalf("arm64 record: %+v %v", p, err)
+	}
 }
 
 func (fakeBase) Contains(repo, pin, head string) (bool, error) {

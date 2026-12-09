@@ -16,7 +16,7 @@ func TestGithubBaseLive(t *testing.T) {
 		t.Skip("PHLINK_NET=<board repository> runs it against github.com")
 	}
 	g := newGithubBase()
-	lock, err := g.BoardLock(repo)
+	lock, err := g.BoardLock(repo, "")
 	if err != nil || lock["core"] == "" || lock["pdk"] == "" {
 		t.Fatalf("board.lock: %v %v", lock, err)
 	}
