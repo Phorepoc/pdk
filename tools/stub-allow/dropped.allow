@@ -258,3 +258,6 @@ D19 win1256 g_win1256.cpp
 D19 win1257 g_win1257.cpp
 D19 win1258 g_win1258.cpp
 D19 win874 g_win874.cpp
+# SoP64 twins (the 32-bit layer's <name>_sop64 builds for a 64-bit kernel): patched copies of the release's file
+D1 aknskinsrv_sop64 aknssrvchunklookup.cpp
+D1 gdi_sop64 font.cpp
