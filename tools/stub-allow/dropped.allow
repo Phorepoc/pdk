@@ -149,6 +149,7 @@ D1 scdv cdsb.cpp
 D16 schemedispatcher httphandler.cpp
 D1 schemedispatcher schemeproxy.cpp
 D1 screensaver screensaverappui.cpp
+D1 sensrvserver sensrvchannelbuffer.cpp
 D1 sflibopenvgrefimpl rieglos.cpp
 D1 sflibopenvgrefimpl riimage.cpp
 D18 sflibopenvgrefimpl ripath.cpp
