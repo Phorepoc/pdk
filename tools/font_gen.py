@@ -46,7 +46,6 @@ PUA_ALIASES = {0xF802: 0x2013,     # KPuaCodeNarrowDash       -> en dash
                0xF803: 0x260E,     # KPuaCodePhoneSymbol      -> black telephone (if the face has it)
                0xF80A: 0x002D,     # KPuaCodeShortHyphen      -> hyphen
                0xF80B: 0x2009,     # KPuaCodeShortSpace       -> thin space
-               0xF812: 0x3000,     # KPuaCodeFullWidthSpace   -> ideographic space (if any), else below
                0xF813: 0x2665}     # KPuaCodeHeartSymbol      -> black heart suit
 # the profile symbols Active Idle's profile publisher puts before the profile name (caiprofileplugin.cpp)
 PUA_DRAWN = {0xF811: ("s60_sound", False, False),        # KPuaCodeAprofSound
@@ -111,6 +110,29 @@ def draw_symbol(glyf, silent, vibra, upm: int, cap: int):
     return pen.glyph(), round((width + 40) * s)
 
 
+# S60's visible space and line-feed symbols (PUAcodes.hrh: KPuaCodeSpaceSymbol, KPuaCodeFullWidthSpaceSymbol,
+# KPuaCodeLineFeedSymbol): the labels of the touch keypads' space and enter keys. OUR drawing: an open box (a bracket
+# under the baseline area) and a return arrow, on the cap height like the profile symbols.
+PUA_MARKS = {0xF800: ("s60_space", 600), 0xF812: ("s60_space_wide", 900), 0xF801: ("s60_linefeed", 700)}
+
+
+def draw_mark(name: str, width: int, cap: int):
+    pen = TTGlyphPen(None)
+    s = cap / 700
+    P = lambda x, y: (round(x * s), round(y * s))
+    st = 70 * s
+    if name == "s60_linefeed":
+        _bar(pen, *P(560, 520), *P(560, 200), st)                     # the down stroke
+        _bar(pen, *P(595, 200), *P(180, 200), st)                     # the return stroke
+        _poly(pen, [P(60, 200), P(250, 360), P(250, 40)])             # the arrow head
+        return pen.glyph(), round((width + 60) * s)
+    l, r = 70, width - 70
+    _bar(pen, *P(l, 300), *P(l, -15), st)                             # open box: two posts and a floor
+    _bar(pen, *P(r, 300), *P(r, -15), st)
+    _bar(pen, *P(l - 35, 20), *P(r + 35, 20), st)
+    return pen.glyph(), round(width * s)
+
+
 def s60_pua(f) -> int:
     """Replace the face's U+F800-F8FF with S60's meaning of those codes (aliases + OUR drawn profile symbols)."""
     cmap_tables = [t for t in f["cmap"].tables if t.isUnicode()]
@@ -124,6 +146,13 @@ def s60_pua(f) -> int:
     for code, (gname, silent, vibra) in PUA_DRAWN.items():
         g, adv = draw_symbol(glyf, silent, vibra, f["head"].unitsPerEm, cap)
         glyf[gname] = g                               # (also appends gname to the font's glyph order)
+        hmtx[gname] = (adv, 0)
+        for t in cmap_tables:
+            t.cmap[code] = gname
+        added += 1
+    for code, (gname, width) in PUA_MARKS.items():
+        g, adv = draw_mark(gname, width, cap)
+        glyf[gname] = g
         hmtx[gname] = (adv, 0)
         for t in cmap_tables:
             t.cmap[code] = gname
