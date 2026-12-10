@@ -99,11 +99,18 @@ def add_fade_rows(text: str) -> str:
     def pad(m):
         rows = re.findall(r"RGB=0x[0-9a-fA-F]+", m.group(2))
         if len(rows) >= 19:
-            return m.group(0)
+            # a full table (series60skin has 25 rows): its rows 16-18 are the 2010 design's LIGHT dim
+            # (000000/ffffff/6c8eb7 = white map 255 + a blue-grey wash) -> replace them with the dark fade rows
+            body = m.group(2)
+            hits = list(re.finditer(r"RGB=0x[0-9a-fA-F]+", body))
+            for i in (18, 17, 16):
+                h = hits[i]
+                body = body[:h.start()] + "RGB=0x%06x" % FADE_ROWS[i - 16] + body[h.end():]
+            return m.group(1) + body + m.group(3)
         nl = "\r\n" if "\r\n" in m.group(0) else "\n"
         extra = ["RGB=0x000000"] * max(0, 16 - len(rows)) + ["RGB=0x%06x" % c for c in FADE_ROWS[max(0, len(rows) - 16):]]
         return m.group(1) + m.group(2) + "".join("\t" + r + nl for r in extra) + m.group(3)
-    return re.sub(r"(COLORTABLE[ \t]+IID=QsnOtherColors[^\n]*\n)((?:[ \t]*RGB=0x[0-9a-fA-F]+[^\n]*\n)+)([ \t]*END)", pad, text)
+    return re.sub(r"(COLORTABLE[ \t]+IID=QsnOtherColors[^\n]*\n)((?:[ \t]*(?:RGB=0x[0-9a-fA-F]+|//)[^\n]*\n)+)([ \t]*END)", pad, text)
 
 
 def bmp24(w: int, h: int, rgb: tuple[int, int, int]) -> bytes:
