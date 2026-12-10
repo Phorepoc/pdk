@@ -162,6 +162,7 @@ type DeltaResult struct {
 	Hash       string      `json:"hash"`
 	Seconds    float64     `json:"seconds"`
 	Rebooted   bool        `json:"rebooted"`
+	Retries    int         `json:"retries,omitempty"` // runs sent again after a PATCH FAILED
 	Note       string      `json:"note,omitempty"`
 	Provenance *Provenance `json:"provenance,omitempty"` // the image's build record (nil = an unverified push)
 }
@@ -203,25 +204,34 @@ func (d *Driver) pushDelta(ctx context.Context, l device.Link, data []byte, rebo
 	}
 	for _, r := range runs {
 		off, end := r[0]*deltaBlock, min(r[1]*deltaBlock, len(padded))
-		m := l.Mark()
-		if err := l.Write(ctx, cmd9('X', uint32(off), uint32(end-off))); err != nil {
-			return res, err
-		}
-		for p := off; p < end; p += 16384 {
-			if err := l.Write(ctx, padded[p:min(p+16384, end)]); err != nil {
-				return res, fmt.Errorf("delta write at %d: %w", p, err)
+		// a run the phone could not write (one SD write failed: boot 4400, "PATCH FAILED off=0bfa0000") is sent again,
+		// up to three times, before the push fails: each 'X' starts the run afresh on the phone
+		for try := 1; ; try++ {
+			m := l.Mark()
+			if err := l.Write(ctx, cmd9('X', uint32(off), uint32(end-off))); err != nil {
+				return res, err
 			}
-			res.Sent += min(p+16384, end) - p
-			l.Progress("send", int64(res.Sent), int64(total))
-		}
-		c, cancel := context.WithTimeout(ctx, 60*time.Second)
-		pr, err := l.WaitLine(c, m, rePatch)
-		cancel()
-		if err != nil {
-			return res, fmt.Errorf("no PATCH verdict for offset %#x: %w", off, err)
-		}
-		if pr[1] != "OK" || hexU(pr[2]) != uint64(off) {
-			return res, fmt.Errorf("phone: PATCH %s off=%s (sent %#x)", pr[1], pr[2], off)
+			for p := off; p < end; p += 16384 {
+				if err := l.Write(ctx, padded[p:min(p+16384, end)]); err != nil {
+					return res, fmt.Errorf("delta write at %d: %w", p, err)
+				}
+				res.Sent += min(p+16384, end) - p
+				l.Progress("send", int64(res.Sent), int64(total))
+			}
+			c, cancel := context.WithTimeout(ctx, 60*time.Second)
+			pr, err := l.WaitLine(c, m, rePatch)
+			cancel()
+			if err != nil {
+				return res, fmt.Errorf("no PATCH verdict for offset %#x: %w", off, err)
+			}
+			if pr[1] == "FAILED" && hexU(pr[2]) == uint64(off) && try < 3 {
+				res.Retries++
+				continue
+			}
+			if pr[1] != "OK" || hexU(pr[2]) != uint64(off) {
+				return res, fmt.Errorf("phone: PATCH %s off=%s (sent %#x, try %d)", pr[1], pr[2], off, try)
+			}
+			break
 		}
 	}
 	hash := CombinedHash(want)
