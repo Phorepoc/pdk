@@ -70,6 +70,8 @@ DEFAULT_DIRS = [os.path.join(BASE, "../symbian-rcl3/oss.FCL.sf.mw.classicui", "u
                 os.path.join(BASE, "../symbian-rcl3/oss.FCL.sf.mw.uiresources", "uigraphics", "VariatedBitmaps", "group")]
 ART_DIRS = [
     # OUR status-pane glyphs (core os/tools/statusicons/gen.py): searched first, named by the qgn_stat_* id avkon.rss asks for
+    # OUR touch-keypad glyphs (backspace, shift, asterisk): their artwork is not in the 2010 release
+    os.path.join(OS_ROOT, "data", "icons", "fep"),
     os.path.join(OS_ROOT, "data", "icons", "status"),
     os.path.join(OS_ROOT, "data", "icons", "status", "tabler"),   # Tabler Icons (MIT), only the files the status indicators use
     os.path.join(OS_ROOT, "data", "icons", "status", "material"),   # Material Symbols (Apache-2.0), Outlined weight 500, mat_<name>.svg
