@@ -514,6 +514,12 @@ func (s *Session) write(ctx context.Context, b []byte) error {
 			_, err := p.Write(b)
 			s.wmu.Unlock()
 			if err != nil {
+				// the port vanished (a reset, a re-enumeration) before the read loop noticed: once it has dropped
+				// the port, this write waits for the reconnect like any write while disconnected. A port the read
+				// loop keeps is a real write error. (pdk CI 2026-12-10: TestRearmRetriesWhenSlotALanded, 1 in 3.)
+				if s.dropped(ctx, p) {
+					continue
+				}
 				return fmt.Errorf("write %s: %w", p.Name(), err)
 			}
 			return nil
@@ -524,6 +530,20 @@ func (s *Session) write(ctx context.Context, b []byte) error {
 			return fmt.Errorf("device not connected: %w", ctx.Err())
 		}
 	}
+}
+
+// dropped reports whether the read loop lets go of p within two seconds (or ctx), i.e. p had vanished.
+func (s *Session) dropped(ctx context.Context, p transport.Port) bool {
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline) && ctx.Err() == nil; {
+		s.mu.Lock()
+		cur := s.port
+		s.mu.Unlock()
+		if cur != p {
+			return true
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return false
 }
 
 // WaitConnected blocks until the device is connected or ctx ends.
