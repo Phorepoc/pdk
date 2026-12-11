@@ -23,13 +23,23 @@ import time
 
 BACKSLASH_N = "\\" + "n"          # the literal two-character separator
 
-# the tag *#0000# shows after the version: the build's ARCH and what it means
+# the tag *#0000# shows after the version: the build's ARCH, short. The whole text must fit the Phone app's
+# buffer: SysUtil::GetSWVersion fails with KErrTooBig past the caller's descriptor (the engine's
+# TMobilePhoneIdentityV1::iRevision, 50 characters, each backslash-n pair counted as one newline) and *#0000# then
+# shows nothing (2026-12-10: "V Phorepoc_<date>_<time> arm (ARMv7-A, 32-bit)..." was 78).
 ARCH_TAGS = {
-    "arm": "arm (ARMv7-A, 32-bit)",
-    "x32": "x32 (x86-64, 32-bit pointers)",
-    "arm64": "arm64 (ARMv8.0-A, 64-bit)",
-    "x64": "x64 (x86-64, 64-bit)",
+    "arm": "arm32",
+    "x32": "x32",
+    "arm64": "arm64",
+    "x64": "x64",
 }
+KMaxShown = 50                      # RMobilePhone::KPhoneRevisionIdSize
+
+
+def check(fields):
+    shown = sum(len(f) for f in fields) + len(fields) - 1
+    if shown > KMaxShown:
+        raise SystemExit("sw_version.py: %d characters, *#0000# shows at most %d: %r" % (shown, KMaxShown, fields))
 
 
 def arch_tag(arch):
@@ -39,7 +49,9 @@ def arch_tag(arch):
 def retag(path, arch):
     raw = open(path, "rb").read()
     fields = raw[2:].decode("utf-16-le").split(BACKSLASH_N)
-    fields[0] = fields[0].split(" ")[0] + " " + fields[0].split(" ")[1] + (" " + arch_tag(arch) if arch else "")
+    # "V <hhmmss>" (an older release's "V Phorepoc_<date>_<hhmmss> ...": its time part) + this image's tag
+    fields[0] = "V " + fields[0].split(" ")[1].split("_")[-1] + (" " + arch_tag(arch) if arch else "")
+    check(fields)
     with open(path, "wb") as fh:
         fh.write(b"\xff\xfe" + BACKSLASH_N.join(fields).encode("utf-16-le"))
     print(fields[0])
@@ -57,10 +69,12 @@ def main() -> int:
         return retag(args[1], arch)
     out = args[0]
     t = time.localtime()
-    fields = ["V Phorepoc_" + time.strftime("%Y%m%d_%H%M%S", t) + (" " + arch_tag(arch) if arch else ""),
+    # "V <hhmmss> <arch>": the date is the next field, so version + date name the build (apparc's cache key)
+    fields = ["V " + time.strftime("%H%M%S", t) + (" " + arch_tag(arch) if arch else ""),
               time.strftime("%d-%m-%y", t),
               (args[1] if len(args) > 1 else "Phorepoc"),
               "(c)Phorepoc"]
+    check(fields)
     with open(out, "wb") as fh:
         fh.write(b"\xff\xfe" + BACKSLASH_N.join(fields).encode("utf-16-le"))
     print(fields[0])
