@@ -141,6 +141,7 @@ D1 phoneengine cpeparsermanufacturerhandler.cpp
 D1 phoneparser phonegsmparser.cpp
 D1 phoneuicontrol cphonestate.cpp
 D1 phoneuicontrol cphonestatestartup.cpp
+D1 phoneuistates cphonegeneralgsmmessageshandler.cpp
 D1 plan securityinfo.cpp
 D1 platformenv driveinfopatchdata.cpp
 D1 ptikeymappings_itut_01 ptikeymappings_itut_01.cpp
