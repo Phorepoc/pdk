@@ -12,8 +12,8 @@ jobs:
   layering:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { path: repo }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { repository: Phorepoc/pdk, path: pdk }
       - run: sh pdk/tools/ci/layering.sh repo

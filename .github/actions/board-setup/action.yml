@@ -54,7 +54,7 @@ runs:
         df -h /
 
     - name: Check out the caller (its board.conf + board.lock)
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         path: caller
 
@@ -112,7 +112,7 @@ runs:
         echo "core=$(awk '$1 == "core" { print $2 }' built-from.txt)" >> "$GITHUB_OUTPUT"
         rm -rf caller   # (a second board.conf next to core would be a second board for ph)
 
-    - uses: actions/setup-go@v5
+    - uses: actions/setup-go@v7
       with:
         go-version-file: pdk/go.mod
         cache-dependency-path: pdk/go.sum
@@ -126,7 +126,7 @@ runs:
     # core/symbian is what fetch.sh makes from core's sources.lock: the same bytes for the same lock and script, so the
     # cache is keyed by those two files and nothing else (a cache miss runs fetch.sh, which only adds what is missing)
     - name: The Symbian source, from the cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: core/symbian
         key: symbian-source-${{ hashFiles('core/sources.lock', 'core/fetch.sh') }}

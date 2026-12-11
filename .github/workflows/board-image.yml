@@ -196,7 +196,7 @@ jobs:
 
       - name: Restore it
         if: steps.pcache.outputs.key != ''
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ steps.pcache.outputs.paths }}
           key: ${{ steps.pcache.outputs.key }}
@@ -285,7 +285,7 @@ jobs:
             | sudo tar --null -T - --zstd -cf shard-${{ matrix.shard }}.tar.zst
           ls -l shard-${{ matrix.shard }}.tar.zst
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: shard-${{ inputs.arch }}-${{ matrix.shard }}
           path: shard-${{ matrix.shard }}.tar.zst
@@ -310,7 +310,7 @@ jobs:
           docker rmi "$img" >/dev/null
           [ -f pdk/tools/emitter/objcache.py ] || python3 pdk/tools/ci/srcstamp.py apply build ${{ steps.setup.outputs.list }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: shard-${{ inputs.arch }}-*
           path: shards

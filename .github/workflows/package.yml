@@ -51,7 +51,7 @@ jobs:
       env: ${{ steps.c.outputs.env }}
       addon: ${{ steps.c.outputs.addon }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: c
         name: package.conf
         run: |
@@ -148,7 +148,7 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" build
           cp build/addon/*-addon.tar.gz out/ && ls -l out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sis-${{ matrix.arch }}
           path: |
@@ -160,7 +160,7 @@ jobs:
     needs: [conf, build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: sis-*
           path: parts
@@ -181,7 +181,7 @@ jobs:
               "https://raw.githubusercontent.com/${{ github.repository_owner }}/pdk/$ref/tools/ci/release_notes.py" && break
           done
           python3 /tmp/release_notes.py --repo "${{ github.repository }}" --built-from out/built-from.txt --out notes.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-files
           path: |

@@ -176,7 +176,7 @@ runs:
         mkdir -p syms
         python3 pdk/tools/ci/rom_syms.py --build build --out "syms/phorepoc-${{ inputs.board }}.syms" || true
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: inputs.images == 'true' && inputs.core_arch == ''
       with:
         name: phorepoc-${{ inputs.board }}-syms
@@ -196,7 +196,7 @@ runs:
         cp built-from.txt out/
         (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: inputs.images == 'true' && inputs.core_arch == ''
       with:
         name: phorepoc-${{ inputs.board }}
@@ -230,13 +230,13 @@ runs:
       shell: bash
       run: python3 pdk/tools/ci/image_manifest.py write build image-manifest.txt
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: inputs.manifest == 'true'
       with:
         name: image-manifest
         path: image-manifest.txt
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: always() && inputs.images == 'true' && inputs.core_arch == ''
       with:
         name: boot-test-${{ inputs.board }}
@@ -254,7 +254,7 @@ runs:
       # what changed in every pinned repository since the previous release (Conventional Commits), then the commits
       run: python3 pdk/tools/ci/release_notes.py --repo "${{ github.repository }}" --version "${{ inputs.version }}" --built-from out/built-from.txt --extra "$GITHUB_WORKSPACE/.github/release-notes.md" --out notes.md
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: inputs.images == 'true' && inputs.core_arch == '' && inputs.version != ''
       with:
         name: ${{ inputs.release_artifact }}
