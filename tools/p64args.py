@@ -114,6 +114,10 @@ def main():
         if p.startswith("sys/bin/") and leaf.endswith((".ldd", ".pdd")) and int(size) == 124:
             devs.append(z)
             continue
+        if p.startswith("sys/bin/") and leaf.lower().endswith("_sop64.dll"):
+            # core's SoP64 twins (registry _SOP64TWIN): 32-bit ARM images for a 64-bit image's 32-bit library set,
+            # staged by SoP64's prepare recipe under sop64in32; a 32-bit release lists them, a 64-bit ROM has none
+            continue
         if not a.nga and leaf.startswith(CLASSIC_STAGE[0] + "."):
             new = CLASSIC_STAGE[1] + leaf[len(CLASSIC_STAGE[0]):]
             if p.startswith("sys/bin/"):
