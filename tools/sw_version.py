@@ -11,13 +11,16 @@ newly registered app was "not found" (Messaging as the foreground app). One vers
 
 Format as the release's own sample (os.deviceplatformrelease/Version/data/sw.txt): UTF-16LE with a BOM,
 fields separated by the two characters backslash + n (not a newline):
-    V <version>\\n<dd-mm-yy>\\n<model>\\n(c)<vendor>
+    V <version>\\n<date>\\n<model>\\n(c)<vendor>
+(the sample's date is dd-mm-yy; Phorepoc writes ISO YYYY-MM-DD, which only *#0000# shows). <version> = the release
+(PHOREPOC_IMAGE_VERSION, e.g. "0.17.11") or "dev" + the build time in the date field for any other build.
 
     python3 tools/sw_version.py <out sw.txt> [model] [--arch ARCH]
     python3 tools/sw_version.py --retag <sw.txt> --arch ARCH     (a 64-bit ROM: the 32-bit release's file, re-tagged)
 
 --arch puts the image's architecture after the version (*#0000# shows it): arm, x32, arm64 or x64.
 """
+import os
 import sys
 import time
 
@@ -46,11 +49,21 @@ def arch_tag(arch):
     return ARCH_TAGS.get(arch, arch) if arch else ""
 
 
+def head(arch, t):
+    """The version line + the date line. A release (PHOREPOC_IMAGE_VERSION, e.g. v0.17.11) shows its number and
+    the date; any other build shows "dev" and the date + time, so each build still differs (apparc's cache key)."""
+    rel = os.environ.get("PHOREPOC_IMAGE_VERSION", "").strip().lstrip("vV")
+    tag = (" " + arch_tag(arch)) if arch else ""
+    if rel:
+        return "V " + rel + tag, time.strftime("%Y-%m-%d", t)
+    return "V dev" + tag, time.strftime("%Y-%m-%d %H:%M", t)
+
+
 def retag(path, arch):
     raw = open(path, "rb").read()
     fields = raw[2:].decode("utf-16-le").split(BACKSLASH_N)
-    # "V <hhmmss>" (an older release's "V Phorepoc_<date>_<hhmmss> ...": its time part) + this image's tag
-    fields[0] = "V " + fields[0].split(" ")[1].split("_")[-1] + (" " + arch_tag(arch) if arch else "")
+    # this image's version + date (the 32-bit release's file carries the 32-bit build's)
+    fields[0], fields[1] = head(arch, time.localtime())
     check(fields)
     with open(path, "wb") as fh:
         fh.write(b"\xff\xfe" + BACKSLASH_N.join(fields).encode("utf-16-le"))
@@ -69,9 +82,7 @@ def main() -> int:
         return retag(args[1], arch)
     out = args[0]
     t = time.localtime()
-    # "V <hhmmss> <arch>": the date is the next field, so version + date name the build (apparc's cache key)
-    fields = ["V " + time.strftime("%H%M%S", t) + (" " + arch_tag(arch) if arch else ""),
-              time.strftime("%d-%m-%y", t),
+    fields = [*head(arch, t),
               (args[1] if len(args) > 1 else "Phorepoc"),
               "(c)Phorepoc"]
     check(fields)
