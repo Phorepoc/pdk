@@ -40,7 +40,13 @@ KMaxShown = 50                      # RMobilePhone::KPhoneRevisionIdSize
 
 
 def check(fields):
+    """Fit the text to *#0000#'s buffer: an over-long text loses the end of the model line (fields[2]: a dev
+    build's date + time with a long board model, e.g. "Phorepoc-x86" on x64, came to 51); only a text that still
+    does not fit (the version line itself too long) fails."""
     shown = sum(len(f) for f in fields) + len(fields) - 1
+    if shown > KMaxShown and len(fields) > 2:
+        fields[2] = fields[2][:max(1, len(fields[2]) - (shown - KMaxShown))]
+        shown = sum(len(f) for f in fields) + len(fields) - 1
     if shown > KMaxShown:
         raise SystemExit("sw_version.py: %d characters, *#0000# shows at most %d: %r" % (shown, KMaxShown, fields))
 
