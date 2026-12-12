@@ -249,7 +249,7 @@ def _pack(B, key, comp, m, rom, elf, entry, exports, imports, uid2, uid3, work, 
         # the x32 rule: EPOCSTACKSIZE was sized for 32-bit frames; twice the declared size, a floor and a cap
         stack = comp.get("stack") or min(max(2 * (m.stack or 0), B.DEFAULT_STACK), 0x14000)
         kw = dict(heap=(m.heap[0] or 0x1000, comp.get("heap_max") or max(m.heap[1] or 0x100000, 0x800000)), stack=stack)
-    img = P64.build(elf, exports, entry, m.is_exe, uid2=uid2, uid3=uid3, imports=imports, **kw)
+    img = P64.build(elf, exports, entry, m.is_exe, uid2=uid2, uid3=uid3, imports=imports, caps=m.cap_bits(), **kw)
     out = os.path.join(B.IMG_OUT, rom)
     with open(out, "wb") as fh:
         fh.write(img)
@@ -486,6 +486,10 @@ class _BaseMmp:
 
     def def_path(self):
         return None
+
+    def cap_bits(self):
+        """none in the header: the kernel's ROM builder gives a base image (efile) every capability, as rombuild.py does"""
+        return 0
 
 
 def _hal_tables(B, work: str) -> list[str]:
