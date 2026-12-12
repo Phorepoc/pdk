@@ -554,9 +554,31 @@ def return_census(src: str, flags: list[str]) -> None:
             fh.write("\n".join(hits) + "\n")
 
 
+IMPLICIT_CENSUS = os.environ.get("LP64_IMPLICIT_CENSUS")   # a report path: opt-in, see implicit_census()
+
+
+def implicit_census(src: str, flags: list[str]) -> None:
+    """A C call with no prototype in scope is compiled as returning int: on a 64-bit build the returned pointer is cut
+    to 32 bits (NetSurf's engine called hlcache_handle_get_url undeclared and faulted on the address). The build runs
+    with -w, which also silences -Werror=implicit-function-declaration (GCC 13): re-run each C TU syntax-only with
+    those warnings and append every site to the report. Opt-in (LP64_IMPLICIT_CENSUS=<file>), C sources only."""
+    if not src.endswith(".c"):
+        return
+    cmd = [CC, *[f for f in flags if f != "-w"], "-fsyntax-only", "-Wno-all",
+           "-Wimplicit-function-declaration", "-Wint-conversion", src]
+    r = run(cmd, cwd=BUILD)
+    hits = [l for l in (r.stdout + r.stderr).splitlines()
+            if "implicit declaration of function" in l or "[-Wint-conversion]" in l]
+    if hits:
+        with open(IMPLICIT_CENSUS, "a") as fh:
+            fh.write("\n".join(hits) + "\n")
+
+
 def compile_one(src: str, obj: str, flags: list[str]) -> tuple[str, int, str]:
     if RETURN_CENSUS:
         return_census(src, flags)
+    if IMPLICIT_CENSUS:
+        implicit_census(src, flags)
     cmd = [CC, *flags, "-c", src, "-o", obj, "-MMD", "-MF", obj + ".d"]
     # up to date = the same compiler, command and file contents as when the object was made (objcache.py)
     key = OC.make_key(CC, [CC, *flags, "-c", src])
