@@ -156,16 +156,26 @@ func (s *Server) fsRead(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// fsWrite: PUT body = file bytes, ?path=/dir/name. Written in chunks; the first truncates.
+// fsWrite: PUT body = file bytes, ?path=/dir/name[&offset=N]. Streamed to the phone in chunks, so the body has no
+// size cap. Without offset (or offset=0) the first chunk truncates the file; offset=N writes the body from byte N
+// on and keeps what is there -- a large file can be sent as several requests (each one short enough for a client's
+// own deadline) and a broken upload resumed from the last confirmed size.
 func (s *Server) fsWrite(w http.ResponseWriter, r *http.Request) {
 	ss := s.session(w, r)
 	if ss == nil || !s.fsGate(w, ss, "fs_write") {
 		return
 	}
 	p := cleanPath(r.URL.Query().Get("path"))
-	r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
+	var start int64
+	if v := r.URL.Query().Get("offset"); v != "" {
+		var err error
+		if start, err = strconv.ParseInt(v, 10, 64); err != nil || start < 0 {
+			writeErr(w, 400, fmt.Errorf("offset %q: want a byte count >= 0", v))
+			return
+		}
+	}
 	buf := make([]byte, fsChunk)
-	var off int64
+	off := start
 	for {
 		n, rerr := io.ReadFull(r.Body, buf)
 		if n > 0 || off == 0 {
@@ -192,7 +202,7 @@ func (s *Server) fsWrite(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	writeJSON(w, 200, map[string]any{"path": p, "written": off})
+	writeJSON(w, 200, map[string]any{"path": p, "offset": start, "written": off - start, "size": off})
 }
 
 func (s *Server) fsDelete(w http.ResponseWriter, r *http.Request) {
