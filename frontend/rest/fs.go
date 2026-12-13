@@ -176,8 +176,17 @@ func (s *Server) fsWrite(w http.ResponseWriter, r *http.Request) {
 	}
 	buf := make([]byte, fsChunk)
 	off := start
+	// a write belongs to the boot it started in: when the phone reboots meanwhile, the rest is NOT sent into the new
+	// boot (2026-12-13: a stopped client's stream kept writing for 15 min into each fresh boot, file requests before
+	// phfs ran, and the phone restarted every ~43 s). The client resumes with offset= from the reported size.
+	boot := ss.Health().Boot
 	for {
 		n, rerr := io.ReadFull(r.Body, buf)
+		if b := ss.Health().Boot; b != boot {
+			writeJSON(w, http.StatusConflict, map[string]any{"error": fmt.Sprintf("the phone rebooted (boot %d -> %d): write stopped", boot, b),
+				"path": p, "offset": start, "written": off - start, "size": off})
+			return
+		}
 		if n > 0 || off == 0 {
 			// a write at an offset is idempotent: retried like fs_read when a reply is lost on the link
 			var err error
