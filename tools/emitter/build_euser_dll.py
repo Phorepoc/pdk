@@ -383,6 +383,8 @@ def _nm(mode: str, *files: str) -> set[str]:
 
 # Extra objects linked after the sources and before libgcc (the device euser: the C++ ABI runtime members).
 EXTRA_LIBS: list[str] = []
+# The link script (the device euser: spike_device.ld, which keeps the unwind tables).
+LD_SCRIPT = "spike.ld"
 
 
 def _libgcc() -> str:
@@ -392,7 +394,7 @@ def _libgcc() -> str:
 
 def _link(objs: list[str], roots: list[str], out_elf: str, workdir: str,
           ignore_unresolved: bool) -> None:
-    ld = os.path.join(HERE, "spike.ld")   # .text@0x8000 + data/bss
+    ld = os.path.join(HERE, LD_SCRIPT)   # .text@0x8000 + data/bss
     # roots go through a response file: 770+ `-u` flags make a very long command line. --gc-sections keeps only sections reachable from the roots.
     rsp = os.path.join(workdir, "roots.rsp")
     with open(rsp, "w") as fh:

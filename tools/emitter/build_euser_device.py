@@ -158,7 +158,10 @@ def _extra_flags(basename: str) -> list[str]:
     # exports (CBase, CActive, CActiveScheduler, CServer2 ...) no object, so they sat on the unimplemented-export stub. A
     # third-party (RVCT) image's exception type-match walks the base-class typeinfo chain into CBase's typeinfo: stub code
     # bytes there => USER-EXEC 3 in User::RaiseException. RTTI on, GCC emits each typeinfo where its key function is defined.
-    return _extra_flags_tu(basename) + _DEVICE_CPU + ["-DSYMBIAN_DISTINCT_LOCALE_MODEL", "-frtti"]
+    # -funwind-tables: still -fno-exceptions (the setjmp TRAP), but every function gets its .ARM.exidx entry, so a
+    # third-party C++ throw can unwind THROUGH euser frames (spike_device.ld keeps the tables, the header points at them).
+    # Without it Angry Birds 1.6.3's throw out of its CIdle callback stopped in CIdle::RunL: USER-EXEC 3.
+    return _extra_flags_tu(basename) + _DEVICE_CPU + ["-DSYMBIAN_DISTINCT_LOCALE_MODEL", "-frtti", "-funwind-tables"]
 
 
 # The device CPU config for EVERY euser TU, C++ as well as .cia (2026-11-02). It used to be the .cia files only, the C++
@@ -289,9 +292,20 @@ def _link_cxxabi_runtime(work: str) -> None:
         BE.EXTRA_LIBS.append(os.path.join(d, m))
 
 
+def _link_exception_descriptor(work: str) -> None:
+    """The image's TExceptionDescriptor (toolchain/dll_rt/device_excdesc.s, as build_mmp.py links into every device
+    DLL) and the link script that keeps the unwind tables it points at."""
+    obj = os.path.join(work, "device_excdesc.o")
+    subprocess.run([BE.GCC, "-c", "-marm", "-march=armv5te",
+                    os.path.join(OS_ROOT, "toolchain", "dll_rt", "device_excdesc.s"), "-o", obj], check=True)
+    BE.EXTRA_LIBS.append(obj)
+    BE.LD_SCRIPT = "spike_device.ld"
+
+
 def main() -> int:
     _set_ld_wraps()
     _link_cxxabi_runtime(BE.workdir("euser_device"))
+    _link_exception_descriptor(BE.workdir("euser_device"))
     out_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(BUILD, "arm", "device", "euser.dll")
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     work = BE.workdir("euser_device")
@@ -360,7 +374,9 @@ def main() -> int:
                     data=ext.data, data_base=ext.data_base, bss_size=ext.bss_size,
                     data_relocs=ext.data_relocs,
                     code_reloc_types=ext.code_reloc_types,
-                    data_reloc_types=ext.data_reloc_types)
+                    data_reloc_types=ext.data_reloc_types,
+                    # where the unwinder finds euser's tables (device_excdesc.s): code offset | 1
+                    exception_descriptor=(ext.symbols["Symbian_CPP_Exception_Descriptor"] - ext.code_base) | 1)
     with open(out_path, "wb") as fh:
         fh.write(img)
     # for the ROM symbol export (tools/ci/rom_syms.py): the link ELF (kept next to the image: this builder links in memory)
