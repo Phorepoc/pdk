@@ -209,6 +209,7 @@ D1 wserv_nga screen.cpp
 D1 wserv_nga winbase.cpp
 D1 wserv_nga wnredraw.cpp
 D1 wsstdplugin_nga openwfcwrapper.cpp
+D1 wsstdplugin_nga rendertarget.cpp
 D1 akncapserver aknkeyfilter.cpp
 D1 aknicon akniconsrvutils.cpp
 D1 avkon akndef.cpp
