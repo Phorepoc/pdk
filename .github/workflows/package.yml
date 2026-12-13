@@ -168,11 +168,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # found at any depth: download-artifact v8 unpacks one matching artifact straight into parts/ (v4 made
+          # parts/<name>/), and upload-artifact roots each artifact at its paths' common directory
+          find parts -type f | sort
           mkdir -p out
-          cp parts/*/out/*.sis out/
-          cp parts/*/out/*-addon.tar.gz out/ 2>/dev/null || echo "no add-on archives"
+          find parts -type f -name '*.sis' -exec cp {} out/ \;
+          find parts -type f -name '*-addon.tar.gz' -exec cp {} out/ \;
+          ls out/*.sis >/dev/null || { echo "::error::no SIS file in the build artifacts"; exit 1; }
           # every architecture built from the same commits; the first one's list stands for all
-          cp "$(ls parts/*/built-from.txt | head -n 1)" out/built-from.txt
+          cp "$(find parts -type f -name built-from.txt | sort | head -n 1)" out/built-from.txt
           (cd out && sha256sum $(ls *.sis *-addon.tar.gz 2>/dev/null) > SHA256SUMS && cat SHA256SUMS)
           # what changed since the previous release (the newest one: this one is made after), by the pdk it was built with
           pdk=$(awk '$1 == "pdk" { print $2 }' out/built-from.txt)
