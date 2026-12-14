@@ -107,6 +107,10 @@ DEVICE_EXTRA_SOURCES = [
     os.path.join(BE.ED, "cxx_rt_dev.cpp"),
     # euser_rtti_rt.cpp -- strcmp for libsupc++'s type_info::operator== (typeinfo names are compared by string on ARM EABI).
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "euser_rtti_rt.cpp"),
+    # rt_names.cpp (-DRT_abort -DRT_find_exidx, as build_mmp.py links it into device DLLs) -- -funwind-tables makes every
+    # function reference the EHABI personality routines, which bring libgcc's unwinder and its two leaves: abort
+    # (User::Panic) and __gnu_Unwind_Find_exidx (the kernel's exception descriptor of the code segment holding the pc).
+    os.path.join(OS_ROOT, "toolchain", "dll_rt", "rt_names.cpp"),
     # The graphical stack's euser gaps (see tools/romgate.py): CPolicyServer
     # (fbserv + wserv are policy servers), RMsgQueueBase (ws32/wserv event
     # queues), Power (wserv's power-event handling).
@@ -178,6 +182,8 @@ def _extra_flags_tu(basename: str) -> list[str]:
     dev_user_execs.cpp needs the generated-exec macro + the kinc header shim
     (u32exec.h -> exec_user.h bodies); the big grab-bag .cia files need a single
     .text section. Everything else compiles as the bench does."""
+    if basename == "rt_names.cpp":
+        return ["-DRT_abort", "-DRT_find_exidx"]
     if basename == "dev_user_execs.cpp":
         return ["-D__GEN_USER_EXEC_CODE__", f"-I{KINC}"]
     if basename == "heap_hybrid.cpp":	# the overlay copy keeps finding its "..." headers
