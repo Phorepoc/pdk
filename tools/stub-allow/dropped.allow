@@ -99,6 +99,7 @@ D1 keyrouter keyrouter.cpp
 D1 libc getenv.c
 D4 libc jmp_marm.cia
 D1 libc ualloc.cpp
+D1 libc ucrt0.cpp
 D1 libc vfscanf.c
 D1 libpthread condvar.cpp
 D1 libpthread mutex.cpp
