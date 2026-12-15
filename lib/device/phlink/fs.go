@@ -87,7 +87,8 @@ func fsOps() []device.OpSpec {
 				"is not running; start = start it.",
 			Params: []device.Param{{Name: "start", Type: "bool", Description: "start phettyd if it is not running"}}},
 		{Name: "tty_new", Capability: "tty", Description: "Open a new tty (a shell). Returns {id}.",
-			Params: []device.Param{{Name: "cols", Type: "int"}, {Name: "rows", Type: "int"}}},
+			Params: []device.Param{{Name: "cols", Type: "int"}, {Name: "rows", Type: "int"},
+				{Name: "shell", Type: "string", Description: "eshell (default) or zsh; a phone without that shell runs the other"}}},
 		{Name: "tty_read", Capability: "tty",
 			Description: "Terminal output of a tty from sequence number from (0 = the whole scrollback). Returns {seq, next, text}.",
 			Params:      []device.Param{{Name: "id", Type: "int", Required: true}, {Name: "from", Type: "int"}}},
@@ -358,6 +359,17 @@ func (d *Driver) execTty(ctx context.Context, l device.Link, op string, a device
 		payload = le32(f)
 	case "tty_new":
 		payload = append(le32(num("cols", 0)), le32(num("rows", 0))...)
+		if sh, _ := a["shell"].(string); sh != "" {
+			kind := uint32(0) // TPheShellKind: 0 ESHELL, 1 zsh
+			switch strings.ToLower(sh) {
+			case "eshell":
+			case "zsh":
+				kind = 1
+			default:
+				return nil, true, fmt.Errorf("tty_new: shell %q: eshell or zsh", sh)
+			}
+			payload = append(payload, le32(kind)...)
+		}
 	case "tty_read":
 		payload = append(le32(num("id", 0)), le32(num("from", 0))...)
 	case "tty_write":
