@@ -89,7 +89,7 @@ func (d *Driver) noteScreen(line string) {
 func (*Driver) Name() string { return "phlink" }
 
 func (*Driver) Ops() []device.OpSpec {
-	return append(append(append(baseOps(), remoteOps()...), fsOps()...), recOps()...)
+	return append(append(append(append(baseOps(), remoteOps()...), fsOps()...), recOps()...), procOps()...)
 }
 
 func baseOps() []device.OpSpec {
