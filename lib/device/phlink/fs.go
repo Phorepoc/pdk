@@ -312,7 +312,7 @@ func (d *Driver) execFS(ctx context.Context, l device.Link, op string, a device.
 			return nil, true, err
 		}
 		return map[string]any{"deleted": p}, true, nil
-	case "ps", "kill":
+	case "ps", "kill", "settime":
 		return d.execProc(ctx, l, op, a)
 	case "tty_list", "tty_new", "tty_read", "tty_write", "tty_resize", "tty_kill":
 		return d.execTty(ctx, l, op, a)

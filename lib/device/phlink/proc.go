@@ -3,8 +3,8 @@
 
 package phlink
 
-// proc.go -- ps and kill: the phone's processes by kernel id. Both run the image's own ps.exe / kill.exe (core
-// src/pheproc) in a short-lived zsh tty, so they need an image with the terminal service and those tools.
+// proc.go -- ps and kill: the phone's processes by kernel id; settime: its clock. They run the image's own ps.exe /
+// kill.exe / settime.exe (core src/pheproc) in a short-lived zsh tty, so they need an image with the terminal service and those tools.
 
 import (
 	"context"
@@ -42,6 +42,10 @@ func procOps() []device.OpSpec {
 				"(default 15; 0 = only check). Returns {output} (kill.exe's messages + exit=N). Runs kill.exe in a zsh tty.",
 			Params: []device.Param{{Name: "target", Type: "string", Required: true, Description: "pid(s) or a name part, space separated"},
 				{Name: "signal", Type: "int", Description: "signal number (default 15)"}}},
+		{Name: "settime", Capability: "tty",
+			Description: "Set the phone's clock (UTC + RTC) to the host's time, or to unix (seconds since 1970). The phone " +
+				"has no time source without a network. Returns {set, output}. Runs settime.exe in a zsh tty.",
+			Params: []device.Param{{Name: "unix", Type: "int", Description: "UTC seconds since 1970 (default: now on the host)"}}},
 	}
 }
 
@@ -150,6 +154,17 @@ func (d *Driver) execProc(ctx context.Context, l device.Link, op string, a devic
 			return nil, true, err
 		}
 		return map[string]any{"output": strings.TrimSpace(out)}, true, nil
+	case "settime":
+		secs, _ := a.UintOr("unix", 64, uint64(time.Now().Unix()))
+		out, err := d.runCommand(ctx, l, fmt.Sprintf("settime %d; echo exit=$?", secs))
+		if err != nil {
+			return nil, true, err
+		}
+		out = strings.TrimSpace(out)
+		if !strings.HasSuffix(out, "exit=0") {
+			return nil, true, fmt.Errorf("settime: %s", out)
+		}
+		return map[string]any{"set": time.Unix(int64(secs), 0).UTC().Format(time.RFC3339), "output": out}, true, nil
 	}
 	return nil, false, nil
 }
