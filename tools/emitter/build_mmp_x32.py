@@ -919,7 +919,7 @@ def build(key: str) -> int:
     if failed:
         seen = {}
         for src, out in failed:
-            errs = [l for l in out.splitlines() if "error" in l or "fatal" in l][:4]
+            errs = [l for l in out.splitlines() if "error" in l.lower() or "fatal" in l.lower()][:4] or out.strip().splitlines()[-2:]
             seen.setdefault("|".join(e.split(": ", 1)[-1] for e in errs[:1]), []).append((src, errs))
         for _sig, group in seen.items():
             src, errs = group[0]
