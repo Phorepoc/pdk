@@ -56,6 +56,25 @@ func (d *Driver) runCommand(ctx context.Context, l device.Link, line string) (st
 	}
 	id := r.(map[string]any)["id"].(int)
 	defer d.execTty(context.Background(), l, "tty_kill", device.Args{"id": id})
+	// zsh drops what is typed before its first prompt: wait for output first
+	for ready := time.Now().Add(60 * time.Second); ; {
+		rr, _, err := d.execTty(ctx, l, "tty_read", device.Args{"id": id, "from": 0})
+		if err != nil {
+			return "", err
+		}
+		if len(rr.(map[string]any)["text"].(string)) > 0 {
+			break
+		}
+		if time.Now().After(ready) {
+			return "", fmt.Errorf("the phone's zsh printed no prompt in 60 s (its first start after a boot takes ~35 s)")
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+	time.Sleep(300 * time.Millisecond)
 	tag := strconv.FormatInt(time.Now().UnixNano()%1000000, 10)
 	begin, end := "@@B"+tag+"@@", "@@E"+tag+"@@"
 	// the markers are printed by the shell, not echoed with the command line (split so the echo never matches)
