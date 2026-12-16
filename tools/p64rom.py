@@ -131,10 +131,11 @@ def collect(pairs, image_dirs, secondary, omit=frozenset(), omitted=None):
                 continue
             data, kind = open(host, "rb").read(), KIND_FILE
         if key in seen:
-            if seen[key] != host:
-                errors.append("%s: listed twice with two sources (%s, %s)" % (rom, seen[key], host))
+            # two lists may name the same file (the board's data list and SoP64's 32-bit one): fine when the bytes match
+            if seen[key][0] != host and seen[key][1] != data:
+                errors.append("%s: listed twice with two different sources (%s, %s)" % (rom, seen[key][0], host))
             continue
-        seen[key] = host
+        seen[key] = (host, data)
         flags = 1 if kind == KIND_EXE and leaf(rom) == secondary.lower() else 0
         ents.append((rom, kind, flags, data))
     if not errors:
