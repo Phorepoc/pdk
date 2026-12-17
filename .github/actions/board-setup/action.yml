@@ -143,7 +143,7 @@ runs:
         img="$PHOREPOC_IMAGE"
         [ "${{ steps.repos.outputs.arch }}" = arm64 ] && img=ghcr.io/phorepoc/arm:latest
         echo "PHOREPOC_IMAGE=$img" >> "$GITHUB_ENV"
-        docker pull -q "$img"
+        SECONDS=0; docker pull "$img"; echo "toolchain pulled in ${SECONDS}s"
         echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
     - name: Environment

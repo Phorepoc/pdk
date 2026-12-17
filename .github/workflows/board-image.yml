@@ -146,15 +146,17 @@ jobs:
           [ -n "$board" ] && [ -n "$pre" ] && cands="$cands core-$arch:${{ steps.setup.outputs.core }} core-$arch:main"
           for c in $cands; do
             img="ghcr.io/$OWNER/$c"
-            if docker pull -q "$img" 2>/dev/null; then
-              id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id" >/dev/null
-              docker rmi "$img" >/dev/null; echo "started from $img"; du -sh build; break
+            echo "trying $img"; SECONDS=0
+            if docker pull "$img"; then
+              echo "pulled in ${SECONDS}s"; SECONDS=0
+              id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id"
+              echo "copied out in ${SECONDS}s"; docker rmi "$img"; echo "started from $img"; du -sh build; break
             fi
           done
           [ -d build/epoc32 ] || echo "no published layer: a full (cold) build"
           # as a cold build leaves it: owned by root, the user the toolchain container runs as. (The layer was packed owned by the
           # runner; a prepare recipe's git clone in it, run as root in the container, is then 'dubious ownership'.)
-          sudo chown -R 0:0 build
+          SECONDS=0; sudo chown -R 0:0 build; echo "chown in ${SECONDS}s"
 
       # One job compiles when little is left to compile: the tree started from a layer that the same compile front end
       # made (tools/ci/frontend_id.sh), so what differs is the board's own components and whatever changed since. The
@@ -266,8 +268,9 @@ jobs:
       - name: The prepared tree
         run: |
           img="ghcr.io/$OWNER/$RUN_IMAGE"
-          docker pull -q "$img"; id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id" >/dev/null
-          docker rmi "$img" >/dev/null
+          SECONDS=0; docker pull "$img"; echo "pulled in ${SECONDS}s"; SECONDS=0
+          id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id"
+          echo "copied out in ${SECONDS}s"; docker rmi "$img"
           [ -f pdk/tools/emitter/objcache.py ] || python3 pdk/tools/ci/srcstamp.py apply build ${{ steps.setup.outputs.list }}
           touch build/.shard-start
 
@@ -306,8 +309,9 @@ jobs:
       - name: The prepared tree + every shard's objects
         run: |
           img="ghcr.io/$OWNER/$RUN_IMAGE"
-          docker pull -q "$img"; id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id" >/dev/null
-          docker rmi "$img" >/dev/null
+          SECONDS=0; docker pull "$img"; echo "pulled in ${SECONDS}s"; SECONDS=0
+          id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id"
+          echo "copied out in ${SECONDS}s"; docker rmi "$img"
           [ -f pdk/tools/emitter/objcache.py ] || python3 pdk/tools/ci/srcstamp.py apply build ${{ steps.setup.outputs.list }}
 
       - uses: actions/download-artifact@v8
