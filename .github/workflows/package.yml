@@ -86,9 +86,11 @@ jobs:
         run: |
           for tag in "${{ steps.setup.outputs.core }}" main; do
             img="ghcr.io/$OWNER/core-$PHOREPOC_ARCH:$tag"
-            if docker pull -q "$img" 2>/dev/null; then
-              id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id" >/dev/null
-              docker rmi "$img" >/dev/null; echo "started from $img"; break
+            echo "trying $img"; SECONDS=0
+            if docker pull "$img"; then
+              echo "pulled in ${SECONDS}s"; SECONDS=0
+              id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id"; echo "copied out in ${SECONDS}s"
+              docker rmi "$img"; echo "started from $img"; break
             fi
           done
           [ -f build/.srcstamp ] || echo "no published core layer: a full (cold) build"
