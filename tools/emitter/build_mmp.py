@@ -1044,6 +1044,61 @@ def build(key: str, rsc_only: bool = False) -> int:
 COMPILE_ONLY = False
 
 
+# LINK_JOBS (default 1 = one component at a time, registry order): a bulk build runs this many components at once, each
+# in its own process, level by level -- a component starts only when every registry component it links against has
+# finished. Each component's output is printed in one piece when it ends.
+LINK_JOBS = int(os.environ.get("LINK_JOBS", "1"))
+
+
+def deps_of(k: str) -> list[str]:
+    """The registry components k links against."""
+    try:
+        m = MMP.parse(os.path.join(MMP.BASE, C.COMPONENTS[k]["mmp"]))
+    except (Exception, SystemExit):     # noqa: BLE001 -- unreadable: no edges, its build reports it
+        return []
+    return [lib.rsplit(".", 1)[0].lower() for lib in C.COMPONENTS[k].get("libs", []) + m.libs + m.staticlibs]
+
+
+def _build_captured(k: str):
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        try:
+            r = 1 if build(k) else 0
+        except (Exception, SystemExit) as e:   # noqa: BLE001 -- as the serial loop
+            print(f"=== {k}: FAILED: {(str(e).splitlines() or ['?'])[0][:200]}")
+            r = 1
+    return k, r, buf.getvalue()
+
+
+def parallel_build(keys: list[str]) -> int:
+    """keys in LINK_JOBS worker processes, by dependency level (registry order inside a level)."""
+    import multiprocessing as mp
+    inset = set(keys)
+    deps = {k: [d for d in deps_of(k) if d in inset and d != k] for k in keys}
+    level: dict[str, int] = {}
+
+    def lv(k, path=()):
+        if k not in level:
+            if k in path:               # a cycle: its members share a level (the relink passes settle them)
+                return 0
+            level[k] = 1 + max((lv(d, path + (k,)) for d in deps[k]), default=-1)
+        return level[k]
+    for k in keys:
+        lv(k)
+    levels = sorted(set(level.values()))
+    print(f"parallel link: {len(keys)} components, {len(levels)} levels, {LINK_JOBS} at a time", flush=True)
+    rc = 0
+    with cf.ProcessPoolExecutor(LINK_JOBS, mp_context=mp.get_context("fork")) as ex:
+        for n in levels:
+            for k, r, out in ex.map(_build_captured, [k for k in keys if level[k] == n]):
+                sys.stdout.write(out)
+                sys.stdout.flush()
+                rc |= r
+    return rc
+
+
 def main() -> int:
     global COMPILE_ONLY
     args = sys.argv[1:]
@@ -1079,6 +1134,8 @@ def main() -> int:
     # resources include the .rsg headers OTHER resources generate (<avkon.rsg>): on a fresh tree one pass in registry
     # order fails wherever the producer comes later, so the failed ones go round again while a pass makes progress
     passes = 8 if rsc_only else 1
+    if LINK_JOBS > 1 and not rsc_only and not COMPILE_ONLY and len(keys) > 1:
+        return 1 if parallel_build(keys) else 0
     while True:
         failed = []
         for k in keys:

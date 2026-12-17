@@ -1316,6 +1316,81 @@ def shard(keys):
     return mine
 
 
+def build_key(k: str) -> int:
+    """One component of a bulk build: its result (0 = built), every failure printed with a FAIL line."""
+    if LP64 and k == "euser":       # euser has its own recipe (the runtime's euser.tus), as on x32
+        import lp64link
+        try:
+            return lp64link.build_euser(sys.modules[__name__])
+        except (SystemExit, Exception) as e:
+            print(f"  FAILED: {str(e)[:1500]}")
+            return 1
+    if LP64 and k in lp64_base():   # hal, efsrv, efile: no registry entry (lp64link.BASE)
+        try:
+            return sys.modules["lp64link"].build_base(sys.modules[__name__], k)
+        except (SystemExit, Exception) as e:
+            print(f"  FAILED: {str(e)[:1500]}")
+            return 1
+    if k not in C.COMPONENTS:
+        print(f"=== {k}: not in emitter/components.py")
+        return 1
+    try:
+        r = build(k)
+        if r:       # (a return path that printed no FAIL line: the CI guard names failed components by FAIL)
+            print(f"  FAILED: {k} (exit {r})")
+        return r
+    except (SystemExit, Exception) as e:
+        print(f"  FAILED: {str(e)[:1500]}")
+        return 1
+
+
+# LINK_JOBS (default 1 = one component at a time): a bulk build links this many components at once, each in its own
+# process, level by level -- a component starts only when every registry component it links against has finished.
+# Each component's output is printed in one piece when it ends.
+LINK_JOBS = int(os.environ.get("LINK_JOBS", "1"))
+
+
+def deps_of(k: str) -> list[str]:
+    """The registry components k links against (closure()'s edges)."""
+    comp = C.COMPONENTS.get(k)
+    if comp is None:
+        return []
+    try:
+        m = MMP.parse(os.path.join(MMP.BASE, mmp_of(comp)), MMP_DEFS)
+    except (Exception, SystemExit):   # noqa: BLE001 -- unreadable: no edges, its build reports it
+        return []
+    return [lib.rsplit(".", 1)[0].lower() for lib in comp.get("libs", []) + m.libs + m.staticlibs + env_libs(k)]
+
+
+def _build_captured(k: str):
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        r = build_key(k)
+    return k, r, buf.getvalue()
+
+
+def parallel_build(keys: list[str]) -> int:
+    """keys (providers first) in LINK_JOBS worker processes, by dependency level."""
+    import multiprocessing as mp
+    inset = set(keys)
+    level: dict[str, int] = {}
+    for k in keys:              # providers come first, so a dependency's level is known (a cycle: treated as level 0)
+        level[k] = 1 + max((level.get(d, -1) for d in deps_of(k) if d in inset and d != k), default=-1)
+    levels = sorted(set(level.values()))
+    print(f"parallel link: {len(keys)} components, {len(levels)} levels, {LINK_JOBS} at a time", flush=True)
+    rc = 0
+    with cf.ProcessPoolExecutor(LINK_JOBS, mp_context=mp.get_context("fork")) as ex:
+        for lv in levels:
+            batch = [k for k in keys if level[k] == lv]
+            for k, r, out in ex.map(_build_captured, batch):
+                sys.stdout.write(out)
+                sys.stdout.flush()
+                rc |= r
+    return rc
+
+
 def main() -> int:
     global COMPILE_ONLY, SHARD
     keys = sys.argv[1:]
@@ -1355,34 +1430,14 @@ def main() -> int:
         return 0
     keys = shard(keys)
     rc = 0
-    for k in keys:
-        if LP64 and k == "euser":       # euser has its own recipe (the runtime's euser.tus), as on x32
-            import lp64link
-            try:
-                rc |= lp64link.build_euser(sys.modules[__name__])
-            except (SystemExit, Exception) as e:
-                print(f"  FAILED: {str(e)[:1500]}")
-                rc = 1
-            continue
-        if LP64 and k in lp64_base():   # hal, efsrv, efile: no registry entry (lp64link.BASE)
-            try:
-                rc |= sys.modules["lp64link"].build_base(sys.modules[__name__], k)
-            except (SystemExit, Exception) as e:
-                print(f"  FAILED: {str(e)[:1500]}")
-                rc = 1
-            continue
-        if k not in C.COMPONENTS:
-            print(f"=== {k}: not in emitter/components.py")
-            rc = 1
-            continue
-        try:
-            r = build(k)
-            if r:       # (a return path that printed no FAIL line: the CI guard names failed components by FAIL)
-                print(f"  FAILED: {k} (exit {r})")
-            rc |= r
-        except (SystemExit, Exception) as e:
-            print(f"  FAILED: {str(e)[:1500]}")
-            rc = 1
+    serial = keys
+    if LINK_JOBS > 1 and not COMPILE_ONLY and len(keys) > 1:
+        # the LP64 base (euser, hal, efsrv, efile) serially first; then every other component by dependency level
+        serial = [k for k in keys if LP64 and (k == "euser" or k in lp64_base())]
+    for k in serial:
+        rc |= build_key(k)
+    if serial is not keys:
+        rc |= parallel_build([k for k in keys if k not in serial])
     if LP64 and not COMPILE_ONLY:       # what linked before a provider of its existed (x32: `phe component stale`)
         import lp64link
         me = sys.modules[__name__]
