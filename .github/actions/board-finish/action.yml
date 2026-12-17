@@ -72,7 +72,8 @@ runs:
         # the whole build output, live (unbuffered, or Python holds the lines until it exits)
         export PYTHONUNBUFFERED=1
         # arm: independent components link at once, one per core (build_mmp.py LINK_JOBS; same images as one at a time,
-        # 3.3x faster on a local arm tree). The x32/LP64 builder runs serially until it is measured the same way.
+        # 3.3x faster on a local arm tree). The x32/LP64 builder stays serial: it rebuilds shared header views (casefix,
+        # lp64-view) per component, and 8 workers collided there (arm64 tree: 54 failures, 4 images differing).
         [ "$PHOREPOC_ARCH" = arm ] && export LINK_JOBS=$(nproc)
         phe component build -A -arch "$PHOREPOC_ARCH" 2>&1 | tee component-build.log
         echo "${PIPESTATUS[0]}" > component-build.status		# (the guard below: a non-zero exit that names no component fails too)
