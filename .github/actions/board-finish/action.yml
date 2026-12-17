@@ -69,7 +69,13 @@ runs:
       run: |
         # (a bulk build exits 1 when a component failed; the pipes below must not turn that into this step's verdict)
         set +o pipefail
-        phe component build -A -arch "$PHOREPOC_ARCH" 2>&1 | tee component-build.log | tail -n 20
+        # live progress: one line per component as it starts, every failure as it happens (the full log is the
+        # component-build artifact); unbuffered, or Python holds the lines until it exits
+        export PYTHONUNBUFFERED=1
+        phe component build -A -arch "$PHOREPOC_ARCH" 2>&1 | tee component-build.log \
+          | { n=0; SECONDS=0; while IFS= read -r l; do case "$l" in
+                "=== "*) n=$((n+1)); set -- $l; echo "[$n +${SECONDS}s] $2" ;;
+                *FAIL*) echo "$l" ;; esac; done; }
         echo "${PIPESTATUS[0]}" > component-build.status		# (the guard below: a non-zero exit that names no component fails too)
         grep -h '^objcache:' component-build.log || true
         # a bulk build goes on past a component that fails (exit 1): the image steps are the verdict, so name them here
