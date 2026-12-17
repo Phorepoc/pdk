@@ -138,9 +138,9 @@ runs:
         # the compile front end this tree was made by: a build that starts from it compiles in one job when its own matches
         [ -f pdk/tools/ci/frontend_id.sh ] && sh pdk/tools/ci/frontend_id.sh > build/.compile-frontend || rm -f build/.compile-frontend
         printf 'FROM busybox:1.36\nCOPY build /build\n' > Dockerfile.layer; printf '*\n!build\n' > .dockerignore
-        docker build -q -f Dockerfile.layer -t "$img:$pre$core" -t "$img:${pre}main" \
+        docker build --progress=plain -f Dockerfile.layer -t "$img:$pre$core" -t "$img:${pre}main" \
           --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" .
-        docker push -q "$img:$pre$core"; docker push -q "$img:${pre}main"
+        docker push "$img:$pre$core"; docker push "$img:${pre}main"
         docker rmi "$img:$pre$core" "$img:${pre}main" >/dev/null
 
     # The board's own layer (docs/layering.md): the tree as it is once every component is linked, before the image recipes
@@ -155,7 +155,7 @@ runs:
         pre="${{ inputs.layer_prefix }}"
         [ -f pdk/tools/ci/frontend_id.sh ] && sh pdk/tools/ci/frontend_id.sh > build/.compile-frontend || rm -f build/.compile-frontend
         printf 'FROM busybox:1.36\nCOPY build /build\n' > Dockerfile.layer; printf '*\n!build\n' > .dockerignore
-        docker build -q -f Dockerfile.layer -t "$img:${pre}${{ github.sha }}" -t "$img:${pre}main"           --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" .
+        docker build --progress=plain -f Dockerfile.layer -t "$img:${pre}${{ github.sha }}" -t "$img:${pre}main"           --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" .
         echo "img=$img" >> "$GITHUB_OUTPUT"; echo "tags=${pre}${{ github.sha }} ${pre}main" >> "$GITHUB_OUTPUT"
 
     - name: The board's release files (board.conf RELEASE)
@@ -228,7 +228,7 @@ runs:
       if: steps.snap.outputs.img != ''
       shell: bash
       run: |
-        for t in ${{ steps.snap.outputs.tags }}; do docker push -q "${{ steps.snap.outputs.img }}:$t"; done
+        for t in ${{ steps.snap.outputs.tags }}; do docker push "${{ steps.snap.outputs.img }}:$t"; done
         for t in ${{ steps.snap.outputs.tags }}; do docker rmi "${{ steps.snap.outputs.img }}:$t" >/dev/null || true; done
 
     - name: Image manifest (E32 images + ROM maps, no times)
