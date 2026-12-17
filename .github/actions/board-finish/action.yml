@@ -69,13 +69,9 @@ runs:
       run: |
         # (a bulk build exits 1 when a component failed; the pipes below must not turn that into this step's verdict)
         set +o pipefail
-        # live progress: one line per component as it starts, every failure as it happens (the full log is the
-        # component-build artifact); unbuffered, or Python holds the lines until it exits
+        # the whole build output, live (unbuffered, or Python holds the lines until it exits)
         export PYTHONUNBUFFERED=1
-        phe component build -A -arch "$PHOREPOC_ARCH" 2>&1 | tee component-build.log \
-          | { n=0; SECONDS=0; while IFS= read -r l; do case "$l" in
-                "=== "*) n=$((n+1)); set -- $l; echo "[$n +${SECONDS}s] $2" ;;
-                *FAIL*) echo "$l" ;; esac; done; }
+        phe component build -A -arch "$PHOREPOC_ARCH" 2>&1 | tee component-build.log
         echo "${PIPESTATUS[0]}" > component-build.status		# (the guard below: a non-zero exit that names no component fails too)
         grep -h '^objcache:' component-build.log || true
         # a bulk build goes on past a component that fails (exit 1): the image steps are the verdict, so name them here
@@ -93,9 +89,9 @@ runs:
           [ -n "$keys" ] && [ "$keys" != "${last:-}" ] || break
           last=$keys
           echo "pass $pass: relink $(echo $keys | wc -w): $(echo $keys | cut -c1-300)"
-          phe component build -arch "${{ inputs.arch }}" $keys >> component-relink.log 2>&1 || true
+          phe component build -arch "${{ inputs.arch }}" $keys 2>&1 | tee -a component-relink.log || true
         done
-        phe component stale | tail -n 1
+        phe component stale
 
     # A component that still fails after the relink passes ends the build (tools/ci/component_failures.sh: each is built once
     # more on its own and its error shown; tools/ci/component-fail.allow names any that may fail). The bulk build above goes

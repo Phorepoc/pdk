@@ -133,7 +133,7 @@ runs:
 
     - name: Fetch the Symbian source (pinned in core's sources.lock)
       shell: bash
-      run: PHOREPOC_SYMBIAN="$PWD/core/symbian" sh core/fetch.sh > fetch.log && tail -n 3 fetch.log
+      run: PHOREPOC_SYMBIAN="$PWD/core/symbian" sh core/fetch.sh 2>&1 | tee fetch.log
 
     - name: Pull the toolchain image + log in to ghcr
       shell: bash
@@ -150,6 +150,7 @@ runs:
       shell: bash
       run: |
         {
+          echo "PYTHONUNBUFFERED=1"		# the build tools' output reaches the job log as it happens
           echo "PHOREPOC_PDK=$PWD/pdk"
           echo "PHOREPOC_CORE=$PWD/core"
           echo "PHOREPOC_SYMBIAN=$PWD/core/symbian"

@@ -214,9 +214,9 @@ jobs:
 
       - name: Resources (.rsc + the .rsg headers every component includes)
         run: |
-          phe component resources -A > resources-1.log 2>&1 || true
+          phe component resources -A 2>&1 | tee resources-1.log || true
           phe source casefix -a     # links the .rsg spellings just generated (Linux is case-sensitive)
-          phe component resources -A 2>&1 | tee resources.log | tail -n 5
+          phe component resources -A 2>&1 | tee resources.log
           echo "resources: $(grep -c ': FAILED' resources.log || true) component(s) failed"; grep ': FAILED' resources.log | sort -u | head -20 || true
 
       - name: Hand the tree on (run image)
@@ -274,7 +274,7 @@ jobs:
       - name: Compile shard ${{ matrix.shard }}
         run: |
           phe component build -A -arch "$PHOREPOC_ARCH" -compile-only -shard ${{ matrix.shard }}/$SHARDS \
-            2>&1 | tee compile.log | tail -n 20
+            2>&1 | tee compile.log
           grep -h '^objcache:' compile.log || true
 
       - name: The files this shard wrote
