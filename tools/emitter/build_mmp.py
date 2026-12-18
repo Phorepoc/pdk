@@ -233,8 +233,18 @@ def _sf_layout(comp, m) -> list[str]:
     for pkg in os.listdir(MMP.BASE):
         if pkg.startswith("oss.FCL.sf.os.") and pkg != own:
             link = os.path.join(osroot, pkg[len("oss.FCL.sf.os."):])
-            if not os.path.lexists(link):
-                os.symlink(os.path.join(MMP.BASE, pkg), link)
+            target = os.path.join(MMP.BASE, pkg)
+            # repoint a link left by a build under another checkout path (a layer made with the tree at /symbian, used
+            # where it is /w/core/symbian): kept, it dangled and every sf_layout TU failed (iptransportimpl, 2026-12-18)
+            try:
+                if os.readlink(link) != target:
+                    os.remove(link)
+            except OSError:
+                pass
+            try:
+                os.symlink(target, link)
+            except FileExistsError:
+                pass
     out = []
     for d in sorted({os.path.dirname(s) for s in m.sources}):
         r = os.path.relpath(d, os.path.join(MMP.BASE, own))
