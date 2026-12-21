@@ -45,4 +45,6 @@ case $bump in
 	2) min=$((min + 1)); pat=0 ;;
 	1) pat=$((pat + 1)) ;;
 esac
+# a tag that is not reachable from HEAD (a release from a rewritten commit) still names a published version: step past it
+while git rev-parse -q --verify "refs/tags/v$maj.$min.$pat" >/dev/null; do pat=$((pat + 1)); done
 echo "v$maj.$min.$pat"
