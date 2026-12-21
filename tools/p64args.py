@@ -32,6 +32,8 @@ NGA_TWINS = {"wserv.exe": "wserv_nga.exe", "ws32.dll": "ws32_nga.dll", "wsgraphi
              "alfclient.dll": "alfclient_real.dll", "alfdecoderserverclient.dll": "alfdecoderserverclient_real.dll",
              "goommonitor.dll": "goommonitor_real.dll", "libEGL.dll": "libEGL_alf.dll",
              "gfxtransadapter.dll": "gfxtransadapter_alf.dll", "sflibopenvgrefimpl.dll": "sflibopenvgrefimpl_alf.dll"}
+# the NGA_TWINS entries that import the ALF server itself (hitchcock.dll, alfappservercore.dll)
+ALF_TWIN_KEYS = ("alfclient.dll", "alfdecoderserverclient.dll")
 # a classic (non-NGA) ROM from an NGA release: the standard render-stage plug-in is the non-NGA one (registry
 # wsstdplugin, 2001b70b) in place of the NGA one (wsstdplugin_nga, 10286378); its ECOM registration from --plugins
 CLASSIC_STAGE = ("10286378", "2001b70b")
@@ -105,6 +107,12 @@ def main():
                 z = lines[i + 1].split("=", 1)[0]
                 case[key(z)] = z
     out, devs, nd, record_done = [], [], 0, False
+    twins = {k.lower(): v for k, v in NGA_TWINS.items()}
+    if "sys/bin/hitchcock.dll" not in open(a.listing, encoding="utf-8").read().lower():
+        # an NGA ROM without the ALF server (the PC's): the real Alfred/Hitchcock clients import hitchcock.dll and
+        # alfappservercore.dll, so the listing's null ALF clients stay (a FOTA notifier pulls alfclient.dll in)
+        for k in ALF_TWIN_KEYS:
+            twins.pop(k, None)
     for l in open(a.listing, encoding="utf-8"):
         if not l.strip():
             continue
@@ -130,7 +138,7 @@ def main():
         if p.startswith("sys/bin/"):
             src = SLOTS.get(leaf, leaf)
             if a.nga:
-                src = {k.lower(): v for k, v in NGA_TWINS.items()}.get(src.lower(), src)
+                src = twins.get(src.lower(), src)
             out += ["--xip", z + "=" + src]
             continue
         if not a.nga and p.startswith("resource/plugins/") and is_alf_plugin(leaf):
