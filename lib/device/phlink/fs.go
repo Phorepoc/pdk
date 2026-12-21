@@ -466,6 +466,20 @@ func wholeFile(l device.Link, a device.Args) ([]byte, error) {
 // dropped (no answer while the link is busy) is simply sent again.
 func (d *Driver) fsWriteAll(ctx context.Context, l device.Link, p string, data []byte) (int, error) {
 	off := 0
+	// a reset mid-transfer (the slot B trial watchdog ends a long upload) must end the transfer: retrying sent the
+	// rest of a 50 MB SIS into the next boot -- golden's early boot -- and wedged its USB serial for 11 hours
+	// (2026-12-21, boot 5259). Every chunk and every retry first checks the lines since the start for a new boot.
+	m := l.Mark()
+	reset := func() error {
+		lines := l.LinesSince(m, 100000)
+		for _, ln := range lines {
+			if d.BootStart(ln) {
+				return fmt.Errorf("the phone reset during the transfer (a new boot started): stopped, nothing more sent")
+			}
+		}
+		m += device.Mark(len(lines))
+		return nil
+	}
 	for first := true; first || off < len(data); first = false {
 		end := off + fsMaxChunk
 		if end > len(data) {
@@ -479,6 +493,9 @@ func (d *Driver) fsWriteAll(ctx context.Context, l device.Link, p string, data [
 		payload = append(payload, data[off:end]...)
 		var err error
 		for try := 0; try < 5; try++ {
+			if err = reset(); err != nil {
+				return off, err
+			}
 			if _, err = d.fsRequest(ctx, l, fsOpWrite, payload); err == nil || ctx.Err() != nil {
 				break
 			}
