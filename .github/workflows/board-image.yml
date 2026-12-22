@@ -226,9 +226,9 @@ jobs:
         run: |
           sudo chown -R "$(id -u):$(id -g)" build
           img="ghcr.io/$OWNER/$RUN_IMAGE"
-          printf 'FROM busybox:1.36\nCOPY build /build\n' > Dockerfile.layer; printf '*\n!build\n' > .dockerignore
           df -h / ; du -sh build; SECONDS=0
-          docker build --progress=plain -f Dockerfile.layer -t "$img" .
+          # one streamed pass (board-finish says why it is not docker build any more)
+          tar -cf - build | docker import - "$img" > /dev/null
           echo "image built in ${SECONDS}s"; df -h /; SECONDS=0
           docker push "$img"; echo "pushed in ${SECONDS}s"
 
