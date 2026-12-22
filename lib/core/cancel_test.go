@@ -103,7 +103,8 @@ func TestCancelEndsTheRunningOp(t *testing.T) {
 	}
 }
 
-// The health report carries the trial time left exactly when the boot is a trial boot (slot B).
+// The health report carries the trial time left unless the boot is known to be the golden slot A (an unknown slot
+// counts as a trial).
 func TestHealthHasTheTrialTimeLeft(t *testing.T) {
 	r := newRig(t, 0)
 	deadline := time.Now().Add(5 * time.Second)
@@ -114,8 +115,8 @@ func TestHealthHasTheTrialTimeLeft(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	h := r.s.Health()
-	if (h.Slot == "B") != (h.TrialLeft != nil) {
-		t.Fatalf("slot %q, trial_left_s %v: want it for slot B only", h.Slot, h.TrialLeft)
+	if (h.Slot != "A") != (h.TrialLeft != nil) {
+		t.Fatalf("slot %q, trial_left_s %v: want it unless the slot is A", h.Slot, h.TrialLeft)
 	}
 	if h.TrialLeft != nil && (*h.TrialLeft > 600 || *h.TrialLeft < 0) {
 		t.Fatalf("trial_left_s %v right after the boot; want 0..600", *h.TrialLeft)

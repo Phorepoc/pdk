@@ -423,12 +423,14 @@ func (d *Driver) push(ctx context.Context, l device.Link, a device.Args) (any, e
 	return withProvenance(res, prov), nil
 }
 
-// TrialSeconds: a slot B boot is a 10 minute trial (the image's own guard resets it into the golden slot A).
+// TrialSeconds: a slot B boot is a 10 minute trial (the image's own guard resets it into the golden slot A). A boot
+// whose slot line never arrived counts as a trial too: the line was lost from one boot record in about eighty
+// (2026-12-22, boot 5470), and a guard that then sees no trial lets a long push run into the reset.
 func (d *Driver) TrialSeconds(slot string) int {
-	if slot == "B" {
-		return 600
+	if slot == "A" {
+		return 0
 	}
-	return 0
+	return 600
 }
 
 // resetCheck returns a function that reports an error once a new boot has started since this call. A push that goes
