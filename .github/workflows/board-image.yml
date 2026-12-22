@@ -230,7 +230,9 @@ jobs:
           # one streamed pass (board-finish says why it is not docker build any more)
           tar -cf - build | docker import - "$img" > /dev/null
           echo "image built in ${SECONDS}s"; df -h /; SECONDS=0
-          docker push "$img"; echo "pushed in ${SECONDS}s"
+          # three tries: the registry now and then refuses a push with "unknown blob"
+          for n in 1 2 3; do docker push "$img" && break; echo "push failed (try $n)"; [ "$n" = 3 ] && exit 1; sleep 30; done
+          echo "pushed in ${SECONDS}s"
 
       - uses: Phorepoc/pdk/.github/actions/board-finish@main
         if: steps.mode.outputs.shards == '0'

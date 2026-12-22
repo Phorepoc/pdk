@@ -148,7 +148,10 @@ runs:
         tar -cf - build | docker import --change "LABEL org.opencontainers.image.source=https://github.com/${{ github.repository }}" - "$img:$pre$core" > /dev/null
         docker tag "$img:$pre$core" "$img:${pre}main"
         echo "layer image: $(du -sh build | cut -f1) in ${SECONDS}s"
-        docker push "$img:$pre$core"; docker push "$img:${pre}main"
+        # the registry now and then refuses a push with "unknown blob" (2026-12-22: the board-pc layer, then core-arm64,
+        # each after a full build): a push is tried three times, 30 s apart
+        push() { for n in 1 2 3; do docker push "$1" && return 0; echo "push of $1 failed (try $n)"; sleep 30; done; return 1; }
+        push "$img:$pre$core"; push "$img:${pre}main"
         docker rmi "$img:$pre$core" "$img:${pre}main" >/dev/null
 
     # The board's own layer (docs/layering.md): the tree as it is once every component is linked, before the image recipes
@@ -237,7 +240,9 @@ runs:
       if: steps.snap.outputs.img != ''
       shell: bash
       run: |
-        for t in ${{ steps.snap.outputs.tags }}; do docker push "${{ steps.snap.outputs.img }}:$t"; done
+        # three tries, as the core layer above
+        push() { for n in 1 2 3; do docker push "$1" && return 0; echo "push of $1 failed (try $n)"; sleep 30; done; return 1; }
+        for t in ${{ steps.snap.outputs.tags }}; do push "${{ steps.snap.outputs.img }}:$t"; done
         for t in ${{ steps.snap.outputs.tags }}; do docker rmi "${{ steps.snap.outputs.img }}:$t" >/dev/null || true; done
 
     - name: Image manifest (E32 images + ROM maps, no times)
