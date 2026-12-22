@@ -34,6 +34,9 @@ type OpSpec struct {
 	Params      []Param `json:"params"`
 	// Reboots: the op ends with the device resetting (the Session expects the disconnect).
 	Reboots bool `json:"reboots"`
+	// NeedsTrialS: the op is a long transfer that a reset would cut: on a device in a trial boot (Trials) it is refused
+	// when fewer seconds than this are left of the trial. 0 = no such limit.
+	NeedsTrialS int `json:"needs_trial_s,omitempty"`
 }
 
 // Event is a structured fact parsed from the log or produced by an op.

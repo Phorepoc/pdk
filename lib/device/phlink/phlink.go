@@ -98,7 +98,9 @@ func baseOps() []device.OpSpec {
 			Description: "Reboot the phone (watchdog reset). Boots slot B if it is armed, else the golden slot A."},
 		{Name: "rearm", Capability: "slots", Reboots: true,
 			Description: "Re-arm slot B for one more one-shot trial boot of the image already in it, and reboot."},
-		{Name: "push", Capability: "slots", Reboots: true,
+		// 150 s: a full 231 MB image is 52 s on the wire plus the phone's hashing and its verdict; less than that left of
+		// the trial and the reset cuts the push (2026-12-22: started with 17 s left)
+		{Name: "push", Capability: "slots", Reboots: true, NeedsTrialS: 150,
 			Description: "Upload an image into slot B, wait for the phone's checksum verdict, then (by default) reboot into it.",
 			Params: []device.Param{
 				{Name: "blob", Type: "blob", Description: "sha256 of an uploaded image blob"},

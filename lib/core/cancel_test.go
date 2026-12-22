@@ -121,3 +121,66 @@ func TestHealthHasTheTrialTimeLeft(t *testing.T) {
 		t.Fatalf("trial_left_s %v right after the boot; want 0..600", *h.TrialLeft)
 	}
 }
+
+// trialDriver is the phone driver with a trial of a set length in every slot and one long op that needs 150 s of it.
+type trialDriver struct {
+	*phlink.Driver
+	secs int
+}
+
+func (d trialDriver) TrialSeconds(string) int { return d.secs }
+
+func (d trialDriver) Ops() []device.OpSpec {
+	return append(d.Driver.Ops(), device.OpSpec{Name: "long", Description: "a long transfer", NeedsTrialS: 150})
+}
+
+func (d trialDriver) Exec(ctx context.Context, l device.Link, op string, a device.Args) (any, error) {
+	if op != "long" {
+		return d.Driver.Exec(ctx, l, op, a)
+	}
+	return "sent", nil
+}
+
+// An op that needs more of the trial boot than is left is refused before it sends anything; with enough left it runs.
+// (A push started 17 s before the end of a trial was cut by the reset, 2026-12-22.)
+func TestLongOpIsRefusedAtTheEndOfATrial(t *testing.T) {
+	for _, c := range []struct {
+		secs int
+		ok   bool
+	}{{100, false}, {100000, true}} {
+		lines, err := mock.LoadTranscript(fixture, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st, err := store.Open(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := core.NewManager(st)
+		s := core.NewSession("pp", trialDriver{&phlink.Driver{}, c.secs}, mock.New(lines).Opener(), st, m.Bus)
+		m.Add(s)
+		cx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { m.Run(cx); close(done) }()
+		deadline := time.Now().Add(5 * time.Second)
+		for s.Health().BootStarted.IsZero() && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		if s.Health().BootStarted.IsZero() {
+			cancel()
+			<-done
+			st.Close()
+			t.Skip("the transcript recorded no boot")
+		}
+		res, err := s.Exec(ctx(t, 5*time.Second), "test", "long", device.Args{})
+		cancel()
+		<-done
+		st.Close()
+		if c.ok && (err != nil || res != "sent") {
+			t.Fatalf("trial %d s: (%v, %v); want the op to run", c.secs, res, err)
+		}
+		if !c.ok && (err == nil || !strings.Contains(err.Error(), "left of this trial")) {
+			t.Fatalf("trial %d s: (%v, %v); want the refusal", c.secs, res, err)
+		}
+	}
+}

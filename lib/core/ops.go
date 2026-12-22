@@ -100,6 +100,12 @@ func (s *Session) Exec(ctx context.Context, caller, op string, args device.Args)
 			return nil, fmt.Errorf("%s: unknown argument %q (it takes %v)", op, k, names)
 		}
 	}
+	// a long transfer is not started into the end of a trial boot: the device's own reset would cut it
+	if spec.NeedsTrialS > 0 {
+		if left := s.Health().TrialLeft; left != nil && *left < float64(spec.NeedsTrialS) {
+			return nil, fmt.Errorf("%s: %.0f s are left of this trial boot and it needs %d: rearm for a new trial (or wait for the fallback slot), then %s again", op, *left, spec.NeedsTrialS, op)
+		}
+	}
 	// wait_for does not touch the port, so it does not take the op lock (it can watch an op in progress)
 	exclusive := !logOnly[op]
 	if exclusive {
