@@ -421,6 +421,24 @@ func (d *Driver) push(ctx context.Context, l device.Link, a device.Args) (any, e
 	return withProvenance(res, prov), nil
 }
 
+// resetCheck returns a function that reports an error once a new boot has started since this call. A push that goes
+// on after a reset (the slot B trial watchdog ends a long push) writes the rest of the image into the next boot --
+// golden's early boot -- and stops it there: the phone then resets every 13 s for as long as the push keeps sending
+// (2026-12-22, boots 5385-5440; the same fault as the file upload of 2026-12-21). Call it before every write.
+func (d *Driver) resetCheck(l device.Link) func() error {
+	m := l.Mark()
+	return func() error {
+		lines := l.LinesSince(m, 100000)
+		for _, ln := range lines {
+			if d.BootStart(ln) {
+				return fmt.Errorf("the phone reset during the push (a new boot started): stopped, nothing more sent")
+			}
+		}
+		m += device.Mark(len(lines))
+		return nil
+	}
+}
+
 // upload sends a checked image to slot B (delta or full) and, by default, reboots into it.
 func (d *Driver) upload(ctx context.Context, l device.Link, a device.Args, data []byte) (any, error) {
 	reboot := true
@@ -443,6 +461,7 @@ func (d *Driver) upload(ctx context.Context, l device.Link, a device.Args, data 
 		return nil, fmt.Errorf("mode must be auto, full or delta")
 	}
 	sum := WordSum(data)
+	reset := d.resetCheck(l)
 	m := l.Mark()
 	t0 := time.Now()
 	if err := l.Write(ctx, cmd9('U', uint32(len(data)), sum)); err != nil {
@@ -451,6 +470,9 @@ func (d *Driver) upload(ctx context.Context, l device.Link, a device.Args, data 
 	const chunk = 16384
 	for off := 0; off < len(data); off += chunk {
 		end := min(off+chunk, len(data))
+		if err := reset(); err != nil {
+			return nil, err
+		}
 		if err := l.Write(ctx, data[off:end]); err != nil {
 			return nil, fmt.Errorf("upload write at %d: %w", off, err)
 		}
@@ -467,6 +489,9 @@ func (d *Driver) upload(ctx context.Context, l device.Link, a device.Args, data 
 	res := PushResult{Bytes: len(data), Sum: fmt.Sprintf("%08x", sum), PhoneSum: r[3], Seconds: secs, KBps: float64(len(data)) / 1024 / secs}
 	if r[1] != "OK" {
 		return res, fmt.Errorf("phone says UPLOAD FAILED (len=%s sum=%s)", r[2], r[3])
+	}
+	if err := reset(); err != nil {
+		return res, err
 	}
 	if reboot {
 		if err := l.Write(ctx, []byte{'R'}); err != nil {

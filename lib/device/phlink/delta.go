@@ -181,6 +181,7 @@ func DeltaNote(changed, blocks int) string {
 
 func (d *Driver) pushDelta(ctx context.Context, l device.Link, data []byte, reboot bool) (any, error) {
 	t0 := time.Now()
+	reset := d.resetCheck(l)
 	padded := pad512(data)
 	want := BlockHashes(padded)
 	l.Progress("hash", 0, 1)
@@ -197,6 +198,9 @@ func (d *Driver) pushDelta(ctx context.Context, l device.Link, data []byte, rebo
 	}
 	res.Note = DeltaNote(res.Changed, res.Blocks)
 	// 'G': the phone's top bar shows one DELTA progress over all runs (images before it echo "rx 'G'": harmless)
+	if err := reset(); err != nil {
+		return res, err
+	}
 	if total > 0 {
 		if err := l.Write(ctx, cmd9('G', uint32(total), 0)); err != nil {
 			return res, err
@@ -207,11 +211,17 @@ func (d *Driver) pushDelta(ctx context.Context, l device.Link, data []byte, rebo
 		// a run the phone could not write (one SD write failed: boot 4400, "PATCH FAILED off=0bfa0000") is sent again,
 		// up to three times, before the push fails: each 'X' starts the run afresh on the phone
 		for try := 1; ; try++ {
+			if err := reset(); err != nil {
+				return res, err
+			}
 			m := l.Mark()
 			if err := l.Write(ctx, cmd9('X', uint32(off), uint32(end-off))); err != nil {
 				return res, err
 			}
 			for p := off; p < end; p += 16384 {
+				if err := reset(); err != nil {
+					return res, err
+				}
 				if err := l.Write(ctx, padded[p:min(p+16384, end)]); err != nil {
 					return res, fmt.Errorf("delta write at %d: %w", p, err)
 				}
@@ -237,6 +247,9 @@ func (d *Driver) pushDelta(ctx context.Context, l device.Link, data []byte, rebo
 	hash := CombinedHash(want)
 	res.Hash = fmt.Sprintf("%08x", hash)
 	l.Progress("verify", 0, 1)
+	if err := reset(); err != nil {
+		return res, err
+	}
 	m := l.Mark()
 	if err := l.Write(ctx, cmd9('Z', uint32(len(data)), hash)); err != nil {
 		return res, err
@@ -250,6 +263,9 @@ func (d *Driver) pushDelta(ctx context.Context, l device.Link, data []byte, rebo
 	res.Seconds = time.Since(t0).Seconds()
 	if cr[1] != "OK" {
 		return res, fmt.Errorf("phone: COMMIT FAILED (its hash %s, expected %s)", cr[3], res.Hash)
+	}
+	if err := reset(); err != nil {
+		return res, err
 	}
 	if reboot {
 		if err := l.Write(ctx, []byte{'R'}); err != nil {
