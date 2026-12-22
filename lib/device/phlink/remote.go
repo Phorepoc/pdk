@@ -180,7 +180,8 @@ func (s Shot) PNGBytes() []byte {
 // errShotIncomplete: row frames of a capture never arrived (their rows would be a transparent band in the picture)
 // seqGaps: frame sequence numbers skipped during the capture (> 0: frames were lost on the way; 0: the phone sent
 // every frame it built and left the rows out itself)
-type errShotIncomplete struct{ first, last, missing, height, seqGaps int }
+// lostSeq: the first skipped sequence number (-1 = none)
+type errShotIncomplete struct{ first, last, missing, height, seqGaps, lostSeq int }
 
 func (e errShotIncomplete) Error() string {
 	return fmt.Sprintf("screenshot incomplete: %d of %d rows never arrived (rows %d..%d), %d frame sequence numbers skipped", e.missing, e.height, e.first, e.last, e.seqGaps)
@@ -197,7 +198,7 @@ func (d *Driver) screenshot(ctx context.Context, l device.Link, which uint32, st
 			break
 		}
 		// recorded: how often and which rows (the cause on the phone side is not known yet)
-		l.Emit(device.Event{Kind: "shot.incomplete", Data: map[string]any{"try": try, "missing": inc.missing, "first": inc.first, "last": inc.last, "seq_gaps": inc.seqGaps}})
+		l.Emit(device.Event{Kind: "shot.incomplete", Data: map[string]any{"try": try, "missing": inc.missing, "first": inc.first, "last": inc.last, "seq_gaps": inc.seqGaps, "lost_seq": inc.lostSeq}})
 	}
 	return s, err
 }
@@ -223,6 +224,7 @@ func (d *Driver) screenshotOnce(ctx context.Context, l device.Link, which uint32
 	var w, h, wire int
 	var got []bool            // per row: a rows frame carried it
 	seqGaps, lastSeq := 0, -1 // the phone numbers its frames: a jump inside one capture is a lost frame
+	lostSeq := -1
 	idle := time.NewTimer(10 * time.Second)
 	defer idle.Stop()
 	for {
@@ -255,7 +257,7 @@ func (d *Driver) screenshotOnce(ctx context.Context, l device.Link, which uint32
 				}
 				img = image.NewNRGBA(image.Rect(0, 0, w, h))
 				got = make([]bool, h)
-				seqGaps, lastSeq = 0, int(f.Seq)
+				seqGaps, lastSeq, lostSeq = 0, int(f.Seq), -1
 			case frameShotRows:
 				if img == nil {
 					continue // rows of a capture started before we subscribed
@@ -268,7 +270,12 @@ func (d *Driver) screenshotOnce(ctx context.Context, l device.Link, which uint32
 				if err := decodeRows(img, row, rows, p[4:]); err != nil {
 					return Shot{}, err
 				}
-				seqGaps += int(f.Seq-uint16(lastSeq)) - 1
+				if g := int(f.Seq-uint16(lastSeq)) - 1; g > 0 {
+					seqGaps += g
+					if lostSeq < 0 {
+						lostSeq = int(uint16(lastSeq) + 1)
+					}
+				}
 				lastSeq = int(f.Seq)
 				for y := row; y < row+rows && y < len(got); y++ {
 					got[y] = true
@@ -279,6 +286,9 @@ func (d *Driver) screenshotOnce(ctx context.Context, l device.Link, which uint32
 				}
 				if inc := missingRows(got); inc.missing > 0 {
 					inc.seqGaps = seqGaps + int(f.Seq-uint16(lastSeq)) - 1
+					if inc.lostSeq = lostSeq; inc.lostSeq < 0 && inc.seqGaps > 0 {
+						inc.lostSeq = int(uint16(lastSeq) + 1)
+					}
 					return Shot{}, inc
 				}
 				var buf bytes.Buffer
