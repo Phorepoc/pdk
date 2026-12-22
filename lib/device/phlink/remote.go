@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -176,7 +177,32 @@ func (s Shot) PNGBytes() []byte {
 	return s.Data
 }
 
+// errShotIncomplete: row frames of a capture never arrived (their rows would be a transparent band in the picture)
+// seqGaps: frame sequence numbers skipped during the capture (> 0: frames were lost on the way; 0: the phone sent
+// every frame it built and left the rows out itself)
+type errShotIncomplete struct{ first, last, missing, height, seqGaps int }
+
+func (e errShotIncomplete) Error() string {
+	return fmt.Sprintf("screenshot incomplete: %d of %d rows never arrived (rows %d..%d), %d frame sequence numbers skipped", e.missing, e.height, e.first, e.last, e.seqGaps)
+}
+
+// screenshot takes the picture, and takes it again (up to three tries) when row frames went missing on the way
 func (d *Driver) screenshot(ctx context.Context, l device.Link, which uint32, store bool) (Shot, error) {
+	var s Shot
+	var err error
+	for try := 1; try <= 3; try++ {
+		s, err = d.screenshotOnce(ctx, l, which, store)
+		var inc errShotIncomplete
+		if !errors.As(err, &inc) {
+			break
+		}
+		// recorded: how often and which rows (the cause on the phone side is not known yet)
+		l.Emit(device.Event{Kind: "shot.incomplete", Data: map[string]any{"try": try, "missing": inc.missing, "first": inc.first, "last": inc.last, "seq_gaps": inc.seqGaps}})
+	}
+	return s, err
+}
+
+func (d *Driver) screenshotOnce(ctx context.Context, l device.Link, which uint32, store bool) (Shot, error) {
 	frames, stop := l.Frames()
 	defer stop()
 	m := l.Mark()
@@ -195,6 +221,8 @@ func (d *Driver) screenshot(ctx context.Context, l device.Link, which uint32, st
 	}()
 	var img *image.NRGBA
 	var w, h, wire int
+	var got []bool            // per row: a rows frame carried it
+	seqGaps, lastSeq := 0, -1 // the phone numbers its frames: a jump inside one capture is a lost frame
 	idle := time.NewTimer(10 * time.Second)
 	defer idle.Stop()
 	for {
@@ -226,6 +254,8 @@ func (d *Driver) screenshot(ctx context.Context, l device.Link, which uint32, st
 					return Shot{}, fmt.Errorf("bad screenshot size %dx%d", w, h)
 				}
 				img = image.NewNRGBA(image.Rect(0, 0, w, h))
+				got = make([]bool, h)
+				seqGaps, lastSeq = 0, int(f.Seq)
 			case frameShotRows:
 				if img == nil {
 					continue // rows of a capture started before we subscribed
@@ -238,9 +268,18 @@ func (d *Driver) screenshot(ctx context.Context, l device.Link, which uint32, st
 				if err := decodeRows(img, row, rows, p[4:]); err != nil {
 					return Shot{}, err
 				}
+				seqGaps += int(f.Seq-uint16(lastSeq)) - 1
+				lastSeq = int(f.Seq)
+				for y := row; y < row+rows && y < len(got); y++ {
+					got[y] = true
+				}
 			case frameShotEnd:
 				if img == nil {
 					continue
+				}
+				if inc := missingRows(got); inc.missing > 0 {
+					inc.seqGaps = seqGaps + int(f.Seq-uint16(lastSeq)) - 1
+					return Shot{}, inc
 				}
 				var buf bytes.Buffer
 				enc := png.Encoder{}
@@ -262,6 +301,21 @@ func (d *Driver) screenshot(ctx context.Context, l device.Link, which uint32, st
 			}
 		}
 	}
+}
+
+// missingRows: the rows no frame carried (missing = 0 when the capture is whole)
+func missingRows(got []bool) errShotIncomplete {
+	e := errShotIncomplete{first: -1, height: len(got)}
+	for y, ok := range got {
+		if !ok {
+			if e.first < 0 {
+				e.first = y
+			}
+			e.last = y
+			e.missing++
+		}
+	}
+	return e
 }
 
 // decodeRows expands the RLE (phlink.cpp RleRow) of rows starting at row into img.
