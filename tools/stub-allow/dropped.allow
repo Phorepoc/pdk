@@ -80,6 +80,7 @@ D1 gsdisplayplugin gsdisplaypluginimplementationtable.cpp
 D14 gsdisplayplugin psmdisplayplugin.cpp
 D1 hitchcock huicanvastexturecache.cpp
 D1 hitchcock huicanvasvisual.cpp
+D1 hitchcock huicanvaswshwgc.cpp
 D1 hitchcock huicanvaswspainter.cpp
 D1 hitchcock huidisplay.cpp
 D1 hitchcock huienv.cpp
@@ -90,6 +91,7 @@ D1 hnmetadatamodel hnxmlmodelprovider.cpp
 D1 huirenderpluginvg huivg10canvasrenderbuffer.cpp
 D1 huirenderpluginvg huivg10renderplugin.cpp
 D1 huirenderpluginvg huivg10rendersurface.cpp
+D1 huirenderpluginvg huivg10texture.cpp
 D16 hwrmstubplugins lightplugin.cpp
 D16 hwrmstubplugins powerstateplugin.cpp
 D16 hwrmstubplugins vibraplugin.cpp

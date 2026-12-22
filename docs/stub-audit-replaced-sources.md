@@ -44,9 +44,9 @@ writing: `drop` 87 components, `nosrc` 4); see `stub-audit.md`.
 | gesturehelper | gesturehelperimpl.cpp, gesturerecogniser.cpp | gesturehelper_gcc/gesturehelperimpl.cpp, gesturehelper_gcc/gesturerecogniser.cpp |
 | glxdataprovider | glxbinding.cpp | glx_gcc/glxbinding.cpp |
 | gsdisplayplugin | PSMDisplayPlugin.cpp, GSDisplayPluginImplementationTable.cpp | gsdisplayplugin_gcc/GSDisplayPluginImplementationTable.cpp |
-| hitchcock | HuiFxEffectParser.cpp, huienv.cpp, huidisplay.cpp, huicanvaswspainter.cpp, huirosterimpl.cpp, huicanvasvisual.cpp, huicanvastexturecache.cpp | alf_fix/HuiFxEffectParser_ph.cpp, gen/HuiEnv_ph.cpp, gen/HuiDisplay_ph.cpp, gen/huicanvaswspainter_ph.cpp, gen/HuiRosterImpl_ph.cpp, gen/HuiCanvasVisual_ph.cpp, gen/huicanvastexturecache_ph.cpp |
+| hitchcock | HuiFxEffectParser.cpp, huienv.cpp, huidisplay.cpp, huicanvaswspainter.cpp, huirosterimpl.cpp, huicanvasvisual.cpp, huicanvastexturecache.cpp, huicanvaswshwgc.cpp | alf_fix/HuiFxEffectParser_ph.cpp, gen/HuiEnv_ph.cpp, gen/HuiDisplay_ph.cpp, gen/huicanvaswspainter_ph.cpp, gen/HuiRosterImpl_ph.cpp, gen/HuiCanvasVisual_ph.cpp, gen/huicanvastexturecache_ph.cpp, gen/huicanvaswshwgc_ph.cpp |
 | hnmetadatamodel | hnxmlmodelprovider.cpp | stems/hnxmlmodelprovider.cpp |
-| huirenderpluginvg | huivg10renderplugin.cpp, huivg10rendersurface.cpp, huivg10canvasrenderbuffer.cpp | alf_fix/huitexturehandle_local.cpp, gen/HuiVg10RenderPlugin_ph.cpp, gen/HuiVg10RenderSurface_ph.cpp, gen/huivg10canvasrenderbuffer_ph.cpp |
+| huirenderpluginvg | huivg10renderplugin.cpp, huivg10rendersurface.cpp, huivg10canvasrenderbuffer.cpp, huivg10texture.cpp | alf_fix/huitexturehandle_local.cpp, gen/HuiVg10RenderPlugin_ph.cpp, gen/HuiVg10RenderSurface_ph.cpp, gen/huivg10canvasrenderbuffer_ph.cpp, gen/HuiVg10Texture_ph.cpp |
 | hwrmstubplugins | PowerStatePlugin.cpp, LightPlugin.cpp, VibraPlugin.cpp | hwrm/PowerStatePlugin.cpp, hwrm/LightPlugin.cpp, hwrm/VibraPlugin.cpp |
 | hwrmvibraclient | HWRMVibraImpl.cpp | hwrmvibra_board/HWRMVibraImpl.cpp |
 | javascriptcore | snprintf.c | jsc_gcc/snprintf.c |
