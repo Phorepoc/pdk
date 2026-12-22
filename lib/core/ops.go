@@ -25,6 +25,9 @@ var builtins = []device.OpSpec{
 			{Name: "timeout_s", Type: "int", Description: "seconds to wait (default 60, max 900)"},
 			{Name: "since_line", Type: "int", Description: "line sequence number to search from (health.lines of an earlier call)"},
 		}},
+	{Name: "cancel", Capability: "log",
+		Description: "Cancel the operation in progress on the device (health.busy_op): it sends nothing more and ends " +
+			"with an error. A dropped request does not cancel an operation; this does. Returns {cancelled: <op>}."},
 	{Name: "send", Capability: "raw",
 		Description: "Escape hatch: send raw bytes (text, or hex with hex=true). Prefer adding a proper op.",
 		Params: []device.Param{
@@ -50,7 +53,7 @@ func (s *Session) Ops() []device.OpSpec {
 
 // logOnly: built-in ops that read the store or wait for lines; they never touch the port, so they do not take the
 // op lock (they can watch an op in progress, e.g. wait_boot during a push)
-var logOnly = map[string]bool{"wait_for": true, "wait_boot": true, "boot_report": true, "diff_boots": true, "record_status": true, "live_video": true}
+var logOnly = map[string]bool{"cancel": true, "wait_for": true, "wait_boot": true, "boot_report": true, "diff_boots": true, "record_status": true, "live_video": true}
 
 // QuietCaller marks high-rate calls (the live view) that are not written to the op history when they succeed.
 const QuietCaller = "live"
@@ -106,6 +109,20 @@ func (s *Session) Exec(ctx context.Context, caller, op string, args device.Args)
 			return nil, fmt.Errorf("device busy with %q: %w", s.Health().BusyOp, ctx.Err())
 		}
 		defer func() { <-s.opCh }()
+		// the op runs detached from its caller (a dropped request must not cut a push in half), so it gets a cancel of
+		// its own, which the cancel op pulls: a push whose phone had reset kept sending for 11 minutes and nothing but a
+		// service restart could end it (2026-12-22)
+		oc, cancelOp := context.WithCancel(ctx)
+		ctx = oc
+		s.mu.Lock()
+		s.opCancel = cancelOp
+		s.mu.Unlock()
+		defer func() {
+			s.mu.Lock()
+			s.opCancel = nil
+			s.mu.Unlock()
+			cancelOp()
+		}()
 		// the busy op is shown live (status bar, device card): announce it at start and end. Live-view frames
 		// (the quiet caller, several a second) are not announced; they would only flicker.
 		if caller != QuietCaller {
@@ -117,6 +134,8 @@ func (s *Session) Exec(ctx context.Context, caller, op string, args device.Args)
 	var res any
 	var err error
 	switch op {
+	case "cancel":
+		res, err = s.cancelRunning()
 	case "wait_for":
 		res, err = s.waitFor(ctx, args)
 	case "send":
@@ -210,6 +229,18 @@ func (s *Session) send(ctx context.Context, a device.Args) error {
 	c, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	return s.write(c, b)
+}
+
+// cancelRunning cancels the op that holds the op lock, if any.
+func (s *Session) cancelRunning() (any, error) {
+	s.mu.Lock()
+	c, op := s.opCancel, s.h.BusyOp
+	s.mu.Unlock()
+	if c == nil {
+		return nil, fmt.Errorf("no operation is in progress")
+	}
+	c()
+	return map[string]string{"cancelled": op}, nil
 }
 
 func (s *Session) setBusy(op string) {

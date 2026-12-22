@@ -421,6 +421,14 @@ func (d *Driver) push(ctx context.Context, l device.Link, a device.Args) (any, e
 	return withProvenance(res, prov), nil
 }
 
+// TrialSeconds: a slot B boot is a 10 minute trial (the image's own guard resets it into the golden slot A).
+func (d *Driver) TrialSeconds(slot string) int {
+	if slot == "B" {
+		return 600
+	}
+	return 0
+}
+
 // resetCheck returns a function that reports an error once a new boot has started since this call. A push that goes
 // on after a reset (the slot B trial watchdog ends a long push) writes the rest of the image into the next boot --
 // golden's early boot -- and stops it there: the phone then resets every 13 s for as long as the push keeps sending

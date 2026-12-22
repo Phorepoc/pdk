@@ -79,6 +79,12 @@ type Frame struct {
 	SumOK   bool
 }
 
+// Trials is implemented by a driver whose device boots an image on trial and falls back by itself.
+type Trials interface {
+	// TrialSeconds is the length of the trial boot running in slot (0 = this slot has none).
+	TrialSeconds(slot string) int
+}
+
 // Driver is one device family.
 type Driver interface {
 	Name() string

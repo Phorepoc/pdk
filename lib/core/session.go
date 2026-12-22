@@ -38,20 +38,23 @@ type Progress struct {
 
 // Health is the device's live status.
 type Health struct {
-	Device      string         `json:"device"`
-	Driver      string         `json:"driver"`
-	Transport   string         `json:"transport"`
-	State       string         `json:"state"` // connected | disconnected
-	Port        string         `json:"port,omitempty"`
-	ConnectedAt time.Time      `json:"connected_at,omitzero"`
-	LastByte    time.Time      `json:"last_byte,omitzero"`
-	LastByteAge float64        `json:"last_byte_age_s"`
-	Reconnects  int            `json:"reconnects"`
-	LastError   string         `json:"last_error,omitempty"`
-	Boot        int64          `json:"boot"`
-	BootStarted time.Time      `json:"boot_started,omitzero"`
-	Slot        string         `json:"slot,omitempty"`
-	BusyOp      string         `json:"busy_op,omitempty"`
+	Device      string    `json:"device"`
+	Driver      string    `json:"driver"`
+	Transport   string    `json:"transport"`
+	State       string    `json:"state"` // connected | disconnected
+	Port        string    `json:"port,omitempty"`
+	ConnectedAt time.Time `json:"connected_at,omitzero"`
+	LastByte    time.Time `json:"last_byte,omitzero"`
+	LastByteAge float64   `json:"last_byte_age_s"`
+	Reconnects  int       `json:"reconnects"`
+	LastError   string    `json:"last_error,omitempty"`
+	Boot        int64     `json:"boot"`
+	BootStarted time.Time `json:"boot_started,omitzero"`
+	Slot        string    `json:"slot,omitempty"`
+	BusyOp      string    `json:"busy_op,omitempty"`
+	// TrialLeft: seconds until the device ends the trial boot it is in on its own (a driver with trial boots only;
+	// absent otherwise). A long transfer started with less left than it needs is cut by the reset.
+	TrialLeft   *float64       `json:"trial_left_s,omitempty"`
 	Monitor     map[string]any `json:"monitor,omitempty"` // latest mon.* event data by kind
 	Lines       uint64         `json:"lines"`
 	Frames      int64          `json:"frames"`
@@ -86,8 +89,9 @@ type Session struct {
 	partial   []byte
 	lastByte  time.Time
 
-	wmu  sync.Mutex    // serializes writes to the port
-	opCh chan struct{} // one op at a time (a semaphore that respects ctx)
+	wmu      sync.Mutex         // serializes writes to the port
+	opCh     chan struct{}      // one op at a time (a semaphore that respects ctx)
+	opCancel context.CancelFunc // cancels the op holding opCh (mu)
 
 	lines chan store.Line
 
@@ -420,6 +424,12 @@ func (s *Session) healthLocked() Health {
 		h.LastByteAge = time.Since(h.LastByte).Seconds()
 	}
 	h.Frames, h.FrameErrors = s.fr.frames.Load(), s.fr.errors.Load()
+	if tr, ok := s.Driver.(device.Trials); ok && !h.BootStarted.IsZero() {
+		if n := tr.TrialSeconds(h.Slot); n > 0 {
+			left := float64(n) - time.Since(h.BootStarted).Seconds()
+			h.TrialLeft = &left
+		}
+	}
 	h.Monitor = map[string]any{}
 	for k, v := range s.mon {
 		h.Monitor[k] = v
@@ -506,6 +516,10 @@ func (s *Session) waitLine(ctx context.Context, m device.Mark, re *regexp.Regexp
 // write sends b, waiting (within ctx) for the device to be connected.
 func (s *Session) write(ctx context.Context, b []byte) error {
 	for {
+		// a cancelled op writes nothing more, also while the port is there
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("write: %w", err)
+		}
 		s.mu.Lock()
 		p, ch := s.port, s.connected
 		s.mu.Unlock()

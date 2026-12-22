@@ -81,6 +81,7 @@ script one) and the live screen as a video (`device shot` in a loop; the web pag
 | `profile`, `hotspots`, `threads` | CPU per thread, RAM per process, sampled program counters, thread states |
 | `version` | the protocol and capabilities of the running image |
 | `wait_for` {pattern, timeout_s, since_line} | wait for a log line (built in, for every device) |
+| `cancel` | end the operation in progress on the device (`busy_op` in the health report): it sends nothing more and returns an error; a dropped request does not cancel an operation (built in) |
 | `wait_boot` {after, pattern, timeout_s, symbols} | wait for the next boot (and a line in it); returns its report (built in) |
 | `boot_report` {boot, pass, fail, symbols} | how a boot went: slot, outcome, faults with function names, panics, PASS/FAIL lines (built in) |
 | `diff_boots` {a, b, grep} | lines in one boot and not the other, numbers and addresses masked; event counts that differ (built in) |
@@ -108,6 +109,7 @@ the driver adapts to older images.
   Replies come back as a blob frame: a Symbian status code, then data.
 - **Delta upload:** the phone hashes slot B per 64 KB block; PhoneLab sends only the differing runs, then the phone
   re-hashes what is really on the card before it marks the slot for a trial boot.
+- A slot B boot is a trial: after 10 minutes the image resets into the golden slot A by itself. The health report shows the time left (`trial_left_s`). A push started with less left than it needs is cut by that reset; it then ends with an error and sends nothing into the next boot.
 
 ## The web UI
 
