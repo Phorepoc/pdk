@@ -114,12 +114,19 @@ func NewSession(id string, d device.Driver, o transport.Opener, st *store.Store,
 	return s
 }
 
+// quickReopen: how long after a disconnect the device is looked for every 250 ms, before the interval grows to 5 s. A
+// phone that reboots is back on USB after about 20 s and logs from its first moment into a 256 KB ring. With the
+// interval at 5 s by then, an image that came back just after a look was left unread for up to 5 s, the ring wrapped
+// and some 2000 lines of the early boot were lost, the line that names the slot among them (2026-12-23).
+var quickReopen = 2 * time.Minute
+
 // Run keeps the device connected until ctx ends.
 func (s *Session) Run(ctx context.Context) {
 	go s.lineWriter(ctx)
 	backoff := 250 * time.Millisecond
 	logged := false
 	attempts := 0
+	var left time.Time // when the device last went away
 	for ctx.Err() == nil {
 		p, err := s.opener.Open(ctx)
 		if err != nil {
@@ -139,7 +146,10 @@ func (s *Session) Run(ctx context.Context) {
 				return
 			case <-time.After(backoff):
 			}
-			backoff = min(backoff*2, 5*time.Second)
+			// a device that has just left is on its way back: keep looking at the short interval
+			if !errors.Is(err, transport.ErrNotFound) || time.Since(left) > quickReopen {
+				backoff = min(backoff*2, 5*time.Second)
+			}
 			continue
 		}
 		backoff, logged, attempts = 250*time.Millisecond, false, 0
@@ -147,6 +157,7 @@ func (s *Session) Run(ctx context.Context) {
 		err = s.readLoop(ctx, p)
 		p.Close()
 		s.setDisconnected(err)
+		left = time.Now()
 	}
 }
 

@@ -167,7 +167,7 @@ const rearmTries = 3
 var rearmSlotWait = 150 * time.Second
 
 // slotGrace: how long the new boot, once it is there, is given to name its slot. An image that never prints the line
-// (a release image whose early log is not sent) otherwise held every push, re-arm and reboot for the whole
+// (its early log was lost: see quickReopen) otherwise held every push, re-arm and reboot for the whole
 // rearmSlotWait: the op came back two and a half minutes after the boot was up (2026-12-23, v0.24.13).
 var slotGrace = 20 * time.Second
 

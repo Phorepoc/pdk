@@ -146,7 +146,7 @@ func (s *Session) waitBoot(ctx context.Context, after int64, pattern string, tim
 	defer tick.Stop()
 	var boot int64
 	// From the boot's FIRST line, in pages: a query without a lower bound returns the newest 10000 lines, so a boot
-	// whose log arrives as one late burst (a release image brings its link up late and then sends everything) had the
+	// whose log arrives as one late burst (the port was opened late: see quickReopen) had the
 	// lines before those never looked at. A line printed once, early ("[menuwarm] done"), was then waited for until the
 	// timeout although it was in the log; a line that repeats (the home screen ping) hid it. The scan starts at the
 	// boot's own first line id (store.FirstLine), not at a bound below it: that query takes over a minute on a big store.

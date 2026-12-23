@@ -13,7 +13,7 @@ import (
 	"github.com/Phorepoc/pdk/lib/store"
 )
 
-// A new boot that never names its slot (a release image that does not send its early log) is given up on after the
+// A new boot that never names its slot (the line was lost with its early log) is given up on after the
 // grace time, not after the whole slot wait: every re-arm of such an image came back 150 s late.
 func TestWaitSlotGivesUpOnABootThatNamesNoSlot(t *testing.T) {
 	st, err := store.Open(t.TempDir())
