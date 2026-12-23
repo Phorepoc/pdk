@@ -200,9 +200,13 @@ if [ -n "${BOOT:-}" ]; then
                ALFSEC=("[alf]" "ID 0x200184B6" "[compositor]" "ID 0x2002BCFA") ;;
     *) ALFST="" ;;
   esac
-  [ "${NGA:-0}" = 1 ] && [ -n "$ALFST" ] && FADER_INI=("ABSOLUTEFADING" "PLUGINS $ALFPL EXTENDEDFADER"
+  # CHANGETRACKING + AUTOCLEAR 0 (S60's own settings for it) belong to this chain: the alf stage keeps each window's draw commands and fades
+  # the picture itself. Without change tracking the window server fades a window with a draw of its own that carries no content
+  # (CScreenRedraw::AcceptFadeRequest -> ScheduleQuickFade); ALFRED takes that for the window's new content, and most of the app behind a menu is black.
+  # With AUTOCLEAR a redraw of the whole window drops what an app does not draw again.
+  [ "${NGA:-0}" = 1 ] && [ -n "$ALFST" ] && FADER_INI=("CHANGETRACKING" "AUTOCLEAR 0" "ABSOLUTEFADING" "PLUGINS $ALFPL EXTENDEDFADER"
                                     "RENDERSTAGES $ALFST" "FADER AknExtendedFader" "${ALFSEC[@]}" "[EXTENDEDFADER]" "ID 0x2001B299")
-  # UI_RENDERER=both: the two chains in ONE wsini: the PLUGINS / RENDERSTAGES lines of each get a CLASSIC: / ALFRED: prefix that wserv's
+  # UI_RENDERER=both: the two chains in ONE wsini: the PLUGINS / RENDERSTAGES lines of each (and ALFRED's CHANGETRACKING / AUTOCLEAR) get a CLASSIC: / ALFRED: prefix that wserv's
   # INIFILE shim (toolchain/shims/wserv_board/inifile_board.cpp) resolves from CenRep e7015a01 key 4; every other line is shared.
   # UIR_TEST=1 (mechanism test, no NGA): the same two prefixes around two harmless marker lines instead of the chains.
   if [ "$UI_RENDERER" = both ] || [ "${UIR_TEST:-0}" = 1 ]; then
@@ -213,7 +217,7 @@ if [ -n "${BOOT:-}" ]; then
       case "$l" in "PLUGINS "*|"RENDERSTAGES "*) UIR_C+=("CLASSIC: $l");; "PHECOMP"*|"CHANGETRACKING"*) UIR_G+=("$l");; esac
     done
     for l in "${FADER_INI[@]}"; do
-      if [ "${UIR_TEST:-0}" != 1 ]; then case "$l" in "PLUGINS "*|"RENDERSTAGES "*) UIR_A+=("ALFRED: $l"); continue;; esac; fi
+      if [ "${UIR_TEST:-0}" != 1 ]; then case "$l" in "PLUGINS "*|"RENDERSTAGES "*|"CHANGETRACKING"|"AUTOCLEAR "*) UIR_A+=("ALFRED: $l"); continue;; esac; fi
       UIR_N+=("$l")
     done
     # phecomp's own lines (PHECOMPTILE, CHANGETRACKING, PHECOMPSCENE and its [PHECOMP] section) belong to the CLASSIC chain only and are not in the
