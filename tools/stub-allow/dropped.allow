@@ -110,6 +110,7 @@ D1 libpthread pthread_mutex_destroy.cpp
 D1 libpthread pthread_mutex_trylock.cpp
 D1 libpthread pthread_mutex_unlock.cpp
 D1 splashscreen splashscreen.cpp
+D1 startup startupview.cpp
 D1 sysap sysapshutdownimage.cpp
 # libpthread: lock-free pthread_getspecific (core 5813025): getspecific and key_create are 76% the release's lines,
 # key_delete 73% (just under D1's 75%: the key node is kept on delete, so the release's free path is replaced)
@@ -191,6 +192,7 @@ D1 tcpip6 iface.cpp
 D1 thumbnailserver thumbnailserver.cpp
 D1 tonehwdevice tonehwdevice.cpp
 D1 tzserver tzlocalizationdb.cpp
+D1 xn3layoutengine xnbackgroundmanager.cpp
 D1 vpbkcntmodel cfilteredcontactview.cpp
 D1 vpbkcntmodel cfilteredgroupview.cpp
 D1 webcoreplatform formfillcontroller.cpp
