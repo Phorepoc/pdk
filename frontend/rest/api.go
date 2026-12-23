@@ -298,7 +298,7 @@ func (s *Server) lines(w http.ResponseWriter, r *http.Request) {
 		return out
 	}
 	// any / exclude: substrings separated by |
-	out, err := s.M.Store.Lines(store.LineQuery{Device: ss.ID, Boot: boot, After: qInt(r, "after"),
+	out, err := s.M.Store.Lines(store.LineQuery{Ctx: r.Context(), Device: ss.ID, Boot: boot, After: qInt(r, "after"),
 		Before: qInt(r, "before"), Grep: q.Get("grep"), Any: bar("any"), Exclude: bar("exclude"), Limit: int(qInt(r, "limit"))})
 	if err != nil {
 		writeErr(w, 500, err)

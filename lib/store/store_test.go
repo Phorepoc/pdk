@@ -4,6 +4,8 @@
 package store
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -97,5 +99,41 @@ func TestLinesWithin(t *testing.T) {
 	rest, _, err := s.LinesWithin(LineQuery{Device: "d", Grep: "rare", Limit: 50, Before: stopped}, time.Minute)
 	if err != nil || len(rest)+len(got) != 11 {
 		t.Fatalf("continue: err %v, %d + %d lines, want 11", err, len(rest), len(got))
+	}
+}
+
+// an abandoned search must give its connection back: the reads after it wait for one otherwise
+func TestLinesCancelled(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	text := strings.Repeat("a", 400)
+	for i := 0; i < 20; i++ {
+		batch := make([]Line, 5000)
+		for j := range batch {
+			batch[j] = Line{Device: "d", Boot: 1, Text: text}
+		}
+		if err := s.AddLines(batch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	slow := LineQuery{Device: "d", Any: []string{"a%b1", "aab2", "aab3", "aab4", "aab5", "aab6", "aab7", "aab8"}}
+	start := time.Now()
+	if _, err := s.Lines(slow); err != nil {
+		t.Fatal(err)
+	}
+	full := time.Since(start)
+	ctx, cancel := context.WithTimeout(context.Background(), full/20)
+	defer cancel()
+	slow.Ctx = ctx
+	start = time.Now()
+	_, err = s.Lines(slow)
+	if took := time.Since(start); err == nil || took > full/2 {
+		t.Fatalf("cancelled search: err %v after %v, the whole search takes %v", err, took, full)
+	}
+	if n := s.rd.Stats().InUse; n != 0 {
+		t.Fatalf("%d connections still in use", n)
 	}
 }

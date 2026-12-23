@@ -6,6 +6,7 @@
 package store
 
 import (
+	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -206,6 +207,16 @@ type LineQuery struct {
 	Floor int64
 	// Asc: oldest first even without After (a scan from a boot's first line: see FirstLine)
 	Asc bool
+	// Ctx ends the search with its caller (nil = run to the end). A text search over every boot takes minutes; without
+	// this each abandoned one kept a read connection until it finished, and four of them blocked every other reader
+	Ctx context.Context
+}
+
+func (q LineQuery) ctx() context.Context {
+	if q.Ctx == nil {
+		return context.Background()
+	}
+	return q.Ctx
 }
 
 // lineWindow: the ids LinesWithin searches per step (a variable for the tests)
@@ -222,7 +233,7 @@ func (s *Store) LinesWithin(q LineQuery, budget time.Duration) (lines []Line, st
 	}
 	top := q.Before // exclusive
 	if top <= 0 {
-		if err := s.rd.QueryRow(`SELECT COALESCE(MAX(id), 0) + 1 FROM lines WHERE device=?`, q.Device).Scan(&top); err != nil {
+		if err := s.rd.QueryRowContext(q.ctx(), `SELECT COALESCE(MAX(id), 0) + 1 FROM lines WHERE device=?`, q.Device).Scan(&top); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -285,7 +296,7 @@ func (s *Store) Lines(q LineQuery) ([]Line, error) {
 		order = "ASC"
 	}
 	args = append(args, clamp(q.Limit, 500, 10000))
-	rows, err := s.rd.Query(`SELECT id, device, boot, ts, text FROM lines WHERE `+strings.Join(where, " AND ")+
+	rows, err := s.rd.QueryContext(q.ctx(), `SELECT id, device, boot, ts, text FROM lines WHERE `+strings.Join(where, " AND ")+
 		` ORDER BY id `+order+` LIMIT ?`, args...)
 	if err != nil {
 		return nil, err

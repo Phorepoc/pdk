@@ -229,7 +229,7 @@ func NewServer(mgr *core.Manager, version string) *mcp.Server {
 			}
 			// a text search over every boot is bounded in time (the client gives up on a long call): what was found is
 			// returned with the line id the search stopped at
-			lines, stoppedAt, err := mgr.Store.LinesWithin(store.LineQuery{Device: s.ID, Boot: boot, After: num(m, "after"),
+			lines, stoppedAt, err := mgr.Store.LinesWithin(store.LineQuery{Ctx: ctx, Device: s.ID, Boot: boot, After: num(m, "after"),
 				Before: num(m, "before"), Grep: fmt.Sprint(orEmpty(m["grep"])), Any: splitBar(m["any"]),
 				Exclude: splitBar(m["exclude"]), Limit: min(lim, 2000)}, logSearchBudget)
 			if err != nil {
