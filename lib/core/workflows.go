@@ -144,7 +144,12 @@ func (s *Session) waitBoot(ctx context.Context, after int64, pattern string, tim
 	defer cancel()
 	tick := time.NewTicker(500 * time.Millisecond)
 	defer tick.Stop()
-	var boot, lastLine int64
+	var boot int64
+	// From the boot's FIRST line, in pages: a query without a lower bound returns the newest 10000 lines, so a boot
+	// whose log arrives as one late burst (a release image brings its link up late and then sends everything) had the
+	// lines before those never looked at. A line printed once, early ("[menuwarm] done"), was then waited for until the
+	// timeout although it was in the log; a line that repeats (the home screen ping) hid it.
+	lastLine := int64(1)
 	matched := ""
 	for {
 		if boot == 0 {
