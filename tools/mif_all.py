@@ -5,13 +5,15 @@
 ROM never ships a component without its icons (without wsficons.mif the WLAN app died, without
 gsaccplugin/gssenplugin.mif Control Panel > Device crashed in CArrayPtr<CGulIcon>::ResetAndDestroy).
 
-    python3 tools/mif_all.py          # only the .mif targets not yet in BUILD/icon-gen/ (tools/mif_gen.py does the work)
+    python3 tools/mif_all.py          # only the .mif targets not yet in BUILD/icon-gen/ (tools/mif_gen.py does the work);
+                                      # all of them when core's artwork or the generator changed since the last run
     python3 tools/mif_all.py --all    # regenerate all of them
 
 Run by tools/make_phorepoc_rom.sh before the ROM recipe (MIF_ALL=0 = off).
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
@@ -19,10 +21,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "emitter"))
-from paths import SYMBIAN, BUILD, EPOC32_ROOT, has_layer, resolve  # noqa: E402
+from paths import SYMBIAN, BUILD, EPOC32_ROOT, OS_ROOT, has_layer, resolve  # noqa: E402
 import components as C  # noqa: E402
 
 ICON_GEN = os.path.join(BUILD, "icon-gen")
+ART_STAMP = os.path.join(BUILD, "icon-gen.art")     # art_digest() of the last run (beside icon-gen: the ROM stages all of that)
 
 BLOCK = re.compile(r"START\s+EXTENSION\s+\S*mifconv\b(.*?)^\s*END\b", re.I | re.S | re.M)
 TARGET = re.compile(r"OPTION\s+TARGETFILE\s+(\S+)", re.I)
@@ -77,6 +80,20 @@ def listed_dirs() -> list[str]:
     return out
 
 
+def art_digest() -> str:
+    """what the icon files depend on besides the pinned release: the generator and core's own artwork. A build tree restored from
+    a cache already holds every .mif, so an icon that gets its artwork later would keep the placeholder of the older run."""
+    h = hashlib.sha256()
+    files = [os.path.join(HERE, f) for f in ("mif_gen.py", "svgnorm.py")]
+    for root, dirs, names in os.walk(os.path.join(OS_ROOT, "data", "icons")):
+        dirs.sort()
+        files += [os.path.join(root, n) for n in sorted(names) if n.lower().endswith(".svg")]
+    for f in files:
+        with open(f, "rb") as fh:
+            h.update(os.path.basename(f).encode() + b"\0" + hashlib.sha256(fh.read()).digest())
+    return h.hexdigest()
+
+
 def main() -> None:
     # bld.infs with #ifdef'd icon blocks are read through cpp + the variant headers `phe source export` writes; without
     # them those targets silently vanish (the platform macros are all undefined)
@@ -113,6 +130,18 @@ def main() -> None:
             have.discard(f.lower())
             print(f"mif_all: removed {f} (its component's layer is not in this build)")
     nomif = {t.lower() for comp in C.COMPONENTS.values() if isinstance(comp, dict) for t in (comp.get("no_mifs") or [])}
+    digest = art_digest()
+    if digest != (open(ART_STAMP, encoding="ascii").read().strip() if os.path.isfile(ART_STAMP) else ""):
+        # the old files go first: one that cannot be made now is then missing, and tried again by the next run
+        old = [f for f in (os.listdir(ICON_GEN) if os.path.isdir(ICON_GEN) else []) if f.lower() in keep]
+        for f in old:
+            os.remove(os.path.join(ICON_GEN, f))
+            have.discard(f.lower())
+        if old:
+            print(f"mif_all: the artwork or the generator changed since the last run: {len(old)} icon files are made again")
+        os.makedirs(BUILD, exist_ok=True)
+        with open(ART_STAMP, "w", encoding="ascii", newline="\n") as fh:
+            fh.write(digest + "\n")
     want = lambda d: "--all" in sys.argv or not dirs[d] or any(t not in have and t not in nomif for t in dirs[d])   # noqa: E731
     todo = [d for d in listed if want(d)]
     todo += sorted(d for d in dirs if d not in listed and want(d))

@@ -74,6 +74,7 @@ ART_DIRS = [
     os.path.join(OS_ROOT, "data", "icons", "fep"),
     os.path.join(OS_ROOT, "data", "icons", "status"),
     os.path.join(OS_ROOT, "data", "icons", "status", "tabler"),   # Tabler Icons (MIT), only the files the status indicators use
+    os.path.join(OS_ROOT, "data", "icons", "app", "tabler"),   # Tabler Icons (MIT), the glyphs of APP_ALIASES the status set lacks
     os.path.join(OS_ROOT, "data", "icons", "status", "material"),   # Material Symbols (Apache-2.0), Outlined weight 500, mat_<name>.svg
     os.path.join(BASE, "oss.FCL.sftools.dev.ui", "carbideui", "Symbian3", "config", "model"),
     os.path.join(BASE, "oss.FCL.sftools.dev.ui", "carbideui", "com.nokia.tools.theme.s60.50",
@@ -143,6 +144,21 @@ def art_index(extra: list[str]) -> dict[str, str]:
     return idx
 
 
+# the parts of an icon id that name its SIZE or the PLACE it is shown in, not what it shows. No state words (_on, _off, _inactive):
+# the icon of another state would say something wrong.
+_SIZE = re.compile(r"_(?:large|medium|small|super|sub|add|cxt|lst|tab\d?)$")
+_SIZES = ("", "_large", "_medium", "_small", "_sub", "_super", "_add", "_tab2", "_tab3", "_tab4")
+
+
+def art_for(stem: str, idx: dict[str, str]) -> str | None:
+    """The artwork of an icon id: its own, else the release's art of the same icon in another size (qgn_prop_mmc_memc ->
+    qgn_prop_mmc_memc_large). Vector art fits every size; the release carries many icons in one size only."""
+    if stem in idx:
+        return idx[stem]
+    base = _SIZE.sub("", stem)
+    return next((idx[base + z] for z in _SIZES if base + z in idx), None) if base.startswith("qgn_") else None
+
+
 # the browser's app icon (browserng_aif.mif: "-c8,8 qgn_menu_browserng") -> Carbide's
 # qgn_menu_browser (without it the "Web" grid item was an empty square)
 ART_ALIASES = {"qgn_menu_browserng": "qgn_menu_browser"}
@@ -187,6 +203,105 @@ STAT_ALIASES = {
 }
 ART_ALIASES.update(STAT_ALIASES)
 
+# Icons applications draw in the SKIN'S colour (tab groups: akntabgrp.cpp paints the icon's shape in the active / passive tab
+# colour; AknsUtils::CreateColorIconL): only the shape of the artwork counts, so black line art fits every skin. The release has no
+# artwork for these ids and the tabs were empty. Only ids without artwork of their own are filled. Icons drawn in their own colours
+# do not belong here: black lines vanish on a dark skin.
+APP_ALIASES = {
+    # Clock
+    "qgn_prop_clk_clock_tab4": "clock", "qgn_prop_clk_wrld_clk_tab4": "world", "qgn_indi_alarm_inactive_add": "alarm-off",
+    # Contacts
+    "qgn_prop_contact_detail_tab2": "id", "qgn_prop_group_open_tab1": "users", "qgn_prop_group_tab3": "users",
+    "qgn_prop_list_tab3": "list", "qgn_prop_pb_contacts_tab1": "address-book", "qgn_prop_pb_contacts_tab3": "address-book",
+    "qgn_prop_pb_personal_tab4": "user", "qgn_prop_pb_photo_tab3": "photo",
+    # Logs
+    "qgn_prop_log_calls_in_tab3": "phone-incoming", "qgn_prop_log_calls_missed_tab3": "phone-x",
+    "qgn_prop_log_calls_out_tab3": "phone-outgoing", "qgn_prop_log_calls_tab3": "phone", "qgn_prop_log_counters_tab2": "chart-bar",
+    "qgn_prop_log_gprs_tab3": "arrows-up-down", "qgn_prop_log_logs_tab2": "history", "qgn_prop_log_timers_tab3": "clock-hour-4",
+    # Messaging
+    "qgn_prop_mce_dr_tab4": "file-check", "qgn_prop_mce_outbox_tab4": "mailbox", "qgn_prop_mce_sent_tab4": "send",
+    "qgn_prop_mce_remote_tab4": "server", "qgn_prop_mce_remote_on_tab4": "server",
+    # Bluetooth
+    "qgn_prop_bt_devices_tab3": "bluetooth", "qgn_prop_bt_blocked_tab3": "ban", "qgn_prop_bt_set_tab3": "settings",
+    # File Manager
+    "qgn_prop_folder_tab": "folder", "qgn_prop_fmgr_remote_drive_tab": "server",
+    # Settings
+    "qgn_prop_set_device_tab4": "device-mobile", "qgn_prop_set_network_tab4": "antenna-bars-5",
+    "qgn_prop_cams_set_image_tab2": "photo", "qgn_prop_cams_set_video_tab2": "video",
+}
+ART_ALIASES.update(APP_ALIASES)
+
+# Icons drawn in their own colours that have no artwork -> the release's own picture of the same thing (its other applications
+# carry one): the look stays the platform's, and black line art would vanish on a dark skin. A state keeps its meaning (unread =
+# the closed envelope, read = the open one, held = the resting receiver); an id the release has no fitting picture for stays empty.
+RELEASE_ALIASES = {
+    # Videos
+    "qgn_prop_recent_thumbnail_video": "qgn_prop_album_video", "qgn_prop_captured_thumbnail_video": "qgn_prop_file_video",
+    "qgn_prop_download_thumbnail_video": "qgn_prop_download_video", "qgn_prop_ovi_thumbnail_video": "qgn_prop_download_video",
+    "qgn_prop_service_thumbnail_video": "qgn_prop_folder_video", "qgn_prop_mtv_prog_clip": "qgn_prop_file_video",
+    # files by type (File Manager, the file and media pickers)
+    "qgn_prop_fmgr_file_image": "qgn_prop_file_images_sub", "qgn_prop_fmgr_file_video": "qgn_prop_file_video",
+    "qgn_prop_fmgr_file_sound": "qgn_prop_file_audio", "qgn_prop_fmgr_file_voicerec": "qgn_prop_file_sounds",
+    "qgn_prop_fmgr_file_playlist": "qgn_prop_file_playlist", "qgn_prop_fmgr_file_link": "qgn_prop_file_links_sub",
+    "qgn_prop_fmgr_file_other": "qgn_prop_file_all_sub", "qgn_indi_usb_memc": "qgn_prop_usb_memc_large",
+    # Contacts and Logs: number types, places
+    "qgn_prop_nrtyp_call": "qgn_prop_pb_comm_call", "qgn_prop_nrtyp_phone": "qgn_prop_pb_comm_call",
+    "qgn_prop_nrtyp_mobile": "qgn_prop_bt_phone", "qgn_prop_nrtyp_video": "qgn_prop_pb_comm_vcall",
+    "qgn_prop_nrtyp_vcall": "qgn_prop_pb_comm_vcall", "qgn_prop_nrtyp_voip": "qgn_prop_pb_comm_voip",
+    "qgn_prop_nrtyp_sip": "qgn_prop_pb_comm_voip", "qgn_prop_nrtyp_email": "qgn_prop_pb_comm_email",
+    "qgn_prop_nrtyp_chat": "qgn_prop_pb_comm_chat", "qgn_prop_nrtyp_url": "qgn_prop_pb_comm_url",
+    "qgn_prop_nrtyp_address": "qgn_prop_pb_comm_valid_lm", "qgn_prop_nrtyp_tone": "qgn_prop_file_audio",
+    "qgn_prop_nrtyp_fax": "qgn_menu_fax", "qgn_prop_nrtyp_note": "qgn_prop_pinb_link_note_id",
+    "qgn_prop_locev_map": "qgn_prop_pb_comm_valid_lm", "qgn_prop_pb_no_valid_lm": "qgn_prop_pb_comm_no_valid_lm",
+    "qgn_prop_cmail_action_call": "qgn_prop_pb_comm_call", "qgn_prop_cmail_action_call_video": "qgn_prop_pb_comm_vcall",
+    "qgn_prop_cmail_action_voip": "qgn_prop_pb_comm_voip", "qgn_prop_cmail_action_msg": "qgn_prop_pb_comm_message",
+    "qgn_prop_cmail_action_email": "qgn_prop_pb_comm_email", "qgn_prop_cmail_action_audio": "qgn_prop_file_sounds",
+    # Messaging
+    "qgn_prop_mce_sms_unread": "qgn_prop_mce_sms_title", "qgn_prop_mce_sms_unread_urgent": "qgn_prop_mce_sms_title",
+    "qgn_prop_mce_sms_read_urgent": "qgn_prop_mce_sms_read", "qgn_prop_mce_mms_unread": "qgn_prop_mce_sms_title",
+    "qgn_prop_mce_mms_read": "qgn_prop_mce_sms_read", "qgn_prop_mce_mail_fet_unread": "qgn_prop_mce_sms_title",
+    "qgn_prop_mce_mail_fet_read": "qgn_prop_mce_sms_read", "qgn_prop_mce_push_unread": "qgn_prop_mce_sms_title",
+    "qgn_prop_mce_push_read": "qgn_prop_mce_sms_read", "qgn_prop_mce_notif_unread": "qgn_prop_mce_sms_title",
+    "qgn_prop_mce_notif_read": "qgn_prop_mce_sms_read", "qgn_prop_mce_bt_unread": "qgn_prop_mce_bt_read",
+    "qgn_prop_mce_audio": "qgn_prop_file_sounds", "qgn_prop_mce_audio_unread": "qgn_prop_file_sounds",
+    "qgn_prop_mce_postcard": "qgn_menu_mce_postcard", "qgn_prop_wml_sms": "qgn_prop_mce_sms_title",
+    # connections
+    "qgn_prop_wlan_bearer": "qgn_prop_cmon_wlan_avail", "qgn_prop_set_conn_bearer_avail_wlan": "qgn_prop_cmon_wlan_avail",
+    "qgn_prop_cmon_wlan_conn": "qgn_prop_cmon_conn_active", "qgn_prop_wml_gprs": "qgn_prop_cmon_conn_active",
+    "qgn_prop_set_conn_bearer_avail_packetdata": "qgn_prop_cmon_conn_active",
+    "qgn_prop_set_conn_dest_internet": "qgn_prop_file_download", "qgn_prop_set_conn_dest_internet_small": "qgn_prop_file_download",
+    "qgn_prop_set_conn_dest_wap": "qgn_prop_file_download", "qgn_prop_set_conn_dest_wap_small": "qgn_prop_file_download",
+    "qgn_prop_set_conn_dest_mms": "qgn_prop_mce_sms_title", "qgn_prop_set_conn_dest_mms_small": "qgn_prop_mce_sms_title",
+    # Recorder, Music, the video player: the buttons
+    "qgn_indi_vorec_button_play": "qgn_indi_mup4_play", "qgn_indi_vorec_button_pause": "qgn_indi_mup4_pause",
+    "qgn_indi_vorec_button_pause_inactive": "qgn_indi_mup4_pause_dimmed", "qgn_indi_vorec_button_stop": "qgn_indi_mup4_stop",
+    "qgn_indi_vorec_button_stop_inactive": "qgn_indi_mup4_stop_dimmed", "qgn_indi_vorec_button_forw": "qgn_indi_mup4_forward",
+    "qgn_indi_vorec_button_forw_inactive": "qgn_indi_mup4_forward_dimmed", "qgn_indi_vorec_button_rew": "qgn_indi_mup4_rewind",
+    "qgn_indi_vorec_button_rew_inactive": "qgn_indi_mup4_rewind_dimmed", "qgn_indi_vorec_button_rec": "qgn_indi_cam4_tb_record",
+    "qgn_indi_vorec_button_play_inactive": "qgn_prop_image_tb_play2_dimmed", "qgn_graf_mup_npv_icon_play": "qgn_indi_mup_play",
+    "qgn_graf_mup_npv_icon_pause": "qgn_indi_mup_pause", "qgn_graf_mup_npv_icon_repeat": "qgn_indi_mup_repeat",
+    "qgn_graf_mup_npv_icon_shuffle": "qgn_indi_mup_random", "qgn_graf_mup_status_pop_play": "qgn_indi_mup4_play",
+    "qgn_graf_mup_status_pop_pause": "qgn_indi_mup4_pause", "qgn_prop_fusionplayer_tb_next": "qgn_indi_mup4_forward",
+    "qgn_prop_fusionplayer_tb_next_dimmed": "qgn_indi_mup4_forward_dimmed",
+    "qgn_prop_fusionplayer_tb_next_focused": "qgn_indi_mup4_forward_focused", "qgn_prop_fusionplayer_tb_prev": "qgn_indi_mup4_rewind",
+    "qgn_prop_fusionplayer_tb_prev_dimmed": "qgn_indi_mup4_rewind_dimmed",
+    "qgn_prop_fusionplayer_tb_prev_focused": "qgn_indi_mup4_rewind_focused",
+    # calls: the same call state (conference, second line, no ciphering)
+    "qgn_indi_call_active_2": "qgn_indi_call_active", "qgn_indi_call_active_conf": "qgn_indi_call_active",
+    "qgn_indi_call_active_conf_cyph_off": "qgn_indi_call_active", "qgn_indi_call_active_cyph_off": "qgn_indi_call_active",
+    "qgn_indi_call_active_cyph_off_2": "qgn_indi_call_active", "qgn_indi_call_active_emergency": "qgn_indi_call_active",
+    "qgn_indi_call_disconn_conf": "qgn_indi_call_disconn", "qgn_indi_call_disconn_conf_cyph_off": "qgn_indi_call_disconn",
+    "qgn_indi_call_disconn_cyph_off": "qgn_indi_call_disconn", "qgn_indi_call_held_conf": "qgn_indi_call_held",
+    "qgn_indi_call_held_conf_cyph_off": "qgn_indi_call_held", "qgn_indi_call_held_cyph_off": "qgn_indi_call_held",
+    "qgn_indi_call_waiting_cyph_off_1": "qgn_indi_call_waiting_1", "qgn_indi_call_waiting_cyph_off_2": "qgn_indi_call_waiting_2",
+    "qgn_indi_call_voip_active": "qgn_indi_call_active", "qgn_indi_call_voip_active_2": "qgn_indi_call_active",
+    "qgn_indi_call_voip_active_conf": "qgn_indi_call_active", "qgn_indi_call_voip_disconn": "qgn_indi_call_disconn",
+    "qgn_indi_call_voip_disconn_conf": "qgn_indi_call_disconn", "qgn_indi_call_voip_held": "qgn_indi_call_held",
+    "qgn_indi_call_voip_held_conf": "qgn_indi_call_held", "qgn_indi_call_voip_waiting_1": "qgn_indi_call_waiting_1",
+    "qgn_indi_call_voip_waiting_2": "qgn_indi_call_waiting_2",
+}
+ART_ALIASES.update(RELEASE_ALIASES)
+
 
 # The Carbide.ui theme-model templates draw frame slices with 1-px guide strokes (#006400 normal, #00386D
 # pressed) so a designer sees how a 9-slice frame is cut; on screen they showed as "wireframe" boxes inside every
@@ -217,8 +332,9 @@ def _tabler_style(dst: str, stem: str) -> None:
                      % ((STAT_BOX,) * 4), svg, count=1)
     elif "currentColor" in svg:
         svg = svg.replace("currentColor", "#000000")
+        # the NVG encoder drops a path with an arc: Tabler's rounded corners are all arcs
+        svg = svgnorm.normalize(svg, (-STAT_CROP, -STAT_CROP) if stem.startswith("qgn_stat_") else (0.0, 0.0))
         if stem.startswith("qgn_stat_"):
-            svg = svgnorm.normalize(svg, (-STAT_CROP, -STAT_CROP))   # the NVG encoder drops a path with an arc: Tabler's rounded corners are all arcs
             svg = re.sub(r'stroke-width="2"', 'stroke-width="%s"' % STAT_STROKE, svg, count=1)
             svg = re.sub(r'width="24"\s+height="24"\s+viewBox="0 0 24 24"',
                          'width="%d" height="%d" viewBox="0 0 %d %d"' % ((STAT_BOX,) * 4), svg, count=1)
@@ -282,8 +398,9 @@ def build(target: str, tokens: list[str], comp_dir: str) -> bool:
             params.append(f"{switch(depth)} {stem}.bmp")
             continue
         dst = os.path.join(stage, stem + ".svg")
-        if stem in idx:
-            copy_art(idx[stem], dst, stem)
+        art = art_for(stem, idx)
+        if art:
+            copy_art(art, dst, stem)
             real += 1
         else:
             with open(dst, "w", encoding="utf-8", newline="\n") as fh:
