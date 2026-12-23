@@ -61,6 +61,26 @@ func TestClassify(t *testing.T) {
 }
 
 // the golden boot replays the previous slot B run's SD log: its first line and slot line belong to that run
+// A trial has an end only on the 64-bit kernel; a boot whose slot line is missing counts as one.
+func TestTrialSeconds(t *testing.T) {
+	d := &Driver{}
+	const boot = "[EKERN] _E32Startup reached HwInit0 -- from-source kernel is running!"
+	see := func(line string) { d.BootStart(line); d.Classify(line) }
+	want := func(what, slot string, n int) {
+		t.Helper()
+		if got := d.TrialSeconds(slot); got != n {
+			t.Fatalf("%s: %d s, want %d", what, got, n)
+		}
+	}
+	see("[EKERN][slot] running slot B (one-shot boot), slot B len=0x0cf5e000")
+	want("32-bit slot B", "B", 0)
+	see(boot)
+	want("next boot, no slot line yet", "", 600)
+	see("[EKERN][slot] running slot B (one-shot boot), slot B len=0dc55000")
+	want("64-bit slot B", "B", 600)
+	want("slot A", "A", 0)
+}
+
 func TestReplayStartsNoBoot(t *testing.T) {
 	var d Driver
 	if !d.BootStart("[EKERN] _E32Startup reached HwInit0 -- from-source kernel is running!") {

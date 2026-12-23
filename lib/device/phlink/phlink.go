@@ -43,6 +43,7 @@ type Driver struct {
 	// inside the golden boot's replay of the previous slot B run's SD log: those lines are the earlier boot's, so its
 	// first line and its slot line must not start a boot or set this one's slot
 	replay   atomic.Bool
+	endless  atomic.Bool  // the running image ends no trial on its own (see TrialSeconds)
 	replayAt atomic.Int64 // when it began (unix ms): a replay is a burst of seconds; one with no end line after
 	// replayMax is over (the board reset mid-replay), so the next boot's first line counts again
 }
@@ -168,6 +169,7 @@ func (d *Driver) BootStart(line string) bool {
 	case d.replay.Load():
 		return false
 	case reBoot.MatchString(line):
+		d.endless.Store(false)
 		return true
 	}
 	return false
@@ -186,6 +188,7 @@ func (d *Driver) Classify(line string) []device.Event {
 		add("boot.start", nil)
 	case reSlot.MatchString(line):
 		m := reSlot.FindStringSubmatch(line)
+		d.endless.Store(strings.Contains(m[2], "len=0x"))
 		add("boot.slot", map[string]any{"slot": m[1], "detail": strings.TrimSpace(m[2])})
 	case reUpload.MatchString(line):
 		m := reUpload.FindStringSubmatch(line)
@@ -423,11 +426,12 @@ func (d *Driver) push(ctx context.Context, l device.Link, a device.Args) (any, e
 	return withProvenance(res, prov), nil
 }
 
-// TrialSeconds: a slot B boot is a 10 minute trial (the image's own guard resets it into the golden slot A). A boot
+// TrialSeconds: a slot B boot of a 64-bit image is a 10 minute trial (the image's own guard resets it into the golden
+// slot A). The 32-bit kernel has no such limit; its slot line prints the length with 0x, the 64-bit one without. A boot
 // whose slot line never arrived counts as a trial too: the line was lost from one boot record in about eighty
 // (2026-12-22, boot 5470), and a guard that then sees no trial lets a long push run into the reset.
 func (d *Driver) TrialSeconds(slot string) int {
-	if slot == "A" {
+	if slot == "A" || d.endless.Load() {
 		return 0
 	}
 	return 600
