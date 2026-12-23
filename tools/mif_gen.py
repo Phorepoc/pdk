@@ -74,7 +74,7 @@ ART_DIRS = [
     os.path.join(OS_ROOT, "data", "icons", "fep"),
     os.path.join(OS_ROOT, "data", "icons", "status"),
     os.path.join(OS_ROOT, "data", "icons", "status", "tabler"),   # Tabler Icons (MIT), only the files the status indicators use
-    os.path.join(OS_ROOT, "data", "icons", "app", "tabler"),   # Tabler Icons (MIT), the glyphs of APP_ALIASES the status set lacks
+    os.path.join(OS_ROOT, "data", "icons", "app", "tabler"),   # Tabler Icons (MIT), the glyphs of APP_ / LINE_ALIASES the status set lacks
     os.path.join(OS_ROOT, "data", "icons", "status", "material"),   # Material Symbols (Apache-2.0), Outlined weight 500, mat_<name>.svg
     os.path.join(BASE, "oss.FCL.sftools.dev.ui", "carbideui", "Symbian3", "config", "model"),
     os.path.join(BASE, "oss.FCL.sftools.dev.ui", "carbideui", "com.nokia.tools.theme.s60.50",
@@ -302,6 +302,47 @@ RELEASE_ALIASES = {
 }
 ART_ALIASES.update(RELEASE_ALIASES)
 
+# Icons the release has no picture for at all: line art from core, in the light blue of the platform's own line icons (it reads on
+# dark and light skins; where the skin paints the icon only its shape counts).
+LINE_COLOUR = "#8CA9CF"
+LINE_ALIASES = {
+    # Bluetooth: kinds of device (connected or not: the list marks it)
+    "qgn_prop_bt_audio": "headphones", "qgn_prop_bt_audio_connect": "headphones", "qgn_prop_bt_headset": "headset",
+    "qgn_prop_bt_carkit": "car", "qgn_prop_bt_car_kit_connect": "car", "qgn_prop_bt_computer": "device-laptop",
+    "qgn_prop_bt_computer_connect": "device-laptop", "qgn_prop_bt_keyboard": "keyboard", "qgn_prop_bt_keyboard_connect": "keyboard",
+    "qgn_prop_bt_mouse": "mouse", "qgn_prop_bt_mouse_connect": "mouse", "qgn_prop_bt_printer": "printer",
+    "qgn_prop_bt_printer_connect": "printer", "qgn_prop_bt_generic_dev": "bluetooth", "qgn_prop_bt_generic_dev_connect": "bluetooth",
+    "qgn_prop_bt_misc": "bluetooth", "qgn_prop_bt_unknown": "bluetooth", "qgn_indi_bt_blocked": "ban",
+    "qgn_indi_bt_paired_add": "key", "qgn_indi_bt_trusted_add": "shield-lock",
+    # Contacts: number types
+    "qgn_prop_nrtyp_home": "home", "qgn_prop_nrtyp_work": "briefcase", "qgn_prop_nrtyp_car": "car",
+    "qgn_prop_nrtyp_assistant": "user", "qgn_prop_nrtyp_date": "calendar", "qgn_prop_nrtyp_home_div": "home",
+    "qgn_prop_nrtyp_work_div": "briefcase", "qgn_prop_nrtyp_mobile_div": "device-mobile", "qgn_prop_nrtyp_phone_div": "phone",
+    "qgn_prop_pb_thumb_unknown": "user", "qgn_prop_pb_comm_tab3": "phone", "qgn_prop_pb_topc": "star", "qgn_prop_pb_add_top": "star",
+    # Calendar
+    "qgn_prop_todo_done": "checkbox", "qgn_prop_todo_undone": "square", "qgn_indi_todo_high_add": "exclamation-mark",
+    "qgn_indi_todo_low_add": "arrow-down", "qgn_indi_cdr_birthday_missed_new": "cake", "qgn_indi_cdr_meeting_missed_new": "users",
+    "qgn_indi_cdr_reminder_missed_new": "bell", "qgn_indi_cdr_todo_undone_missed_new": "square",
+    # small marks behind or before a list line
+    "qgn_indi_mmc_add": "device-sd-card", "qgn_indi_phone_add": "device-mobile", "qgn_indi_attach_add": "paperclip",
+    "qgn_indi_attachement_add": "paperclip", "qgn_indi_mce_attach": "paperclip", "qgn_indi_attach_gene": "paperclip",
+    "qgn_indi_attach_audio": "microphone", "qgn_indi_attach_image": "photo", "qgn_indi_mce_priority_high": "exclamation-mark",
+    "qgn_indi_mce_priority_low": "arrow-down", "qgn_indi_sett_protected_add": "lock", "qgn_indi_wifi_protected_add": "lock",
+    "qgn_indi_wlan_secure_network_add": "lock", "qgn_indi_wlan_signal_low_add": "wifi-1", "qgn_indi_wlan_signal_med_add": "wifi-2",
+    "qgn_indi_wlan_signal_good_add": "wifi", "qgn_indi_voice_add": "microphone", "qgn_prop_psln_active": "check",
+    "qgn_prop_sub_current": "check", "qgn_prop_sub_marked": "check", "qgn_indi_log_missed_call_add": "phone-x",
+    "qgn_indi_call_video_add": "video",
+    # landmark categories
+    "qgn_prop_lm_business": "briefcase", "qgn_prop_lm_church": "building-church", "qgn_prop_lm_communication": "antenna",
+    "qgn_prop_lm_education": "school", "qgn_prop_lm_hotel": "bed", "qgn_prop_lm_outdoor": "trees", "qgn_prop_lm_people": "users",
+    "qgn_prop_lm_public": "building-bank", "qgn_prop_lm_restaurant": "tools-kitchen-2", "qgn_prop_lm_shopping": "shopping-cart",
+    "qgn_prop_lm_sightseeing": "camera", "qgn_prop_lm_sport": "ball-football", "qgn_prop_lm_transport": "bus",
+    "qgn_prop_lm_area": "map-pin",
+    # search
+    "qgn_prop_search_contacts": "address-book", "qgn_prop_search_file_names": "folder", "qgn_prop_search_indevice_title": "search",
+}
+ART_ALIASES.update(LINE_ALIASES)
+
 
 # The Carbide.ui theme-model templates draw frame slices with 1-px guide strokes (#006400 normal, #00386D
 # pressed) so a designer sees how a 9-slice frame is cut; on screen they showed as "wireframe" boxes inside every
@@ -331,7 +372,7 @@ def _tabler_style(dst: str, stem: str) -> None:
         svg = re.sub(r"<svg[^>]*>", '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
                      % ((STAT_BOX,) * 4), svg, count=1)
     elif "currentColor" in svg:
-        svg = svg.replace("currentColor", "#000000")
+        svg = svg.replace("currentColor", LINE_COLOUR if stem in LINE_ALIASES else "#000000")
         # the NVG encoder drops a path with an arc: Tabler's rounded corners are all arcs
         svg = svgnorm.normalize(svg, (-STAT_CROP, -STAT_CROP) if stem.startswith("qgn_stat_") else (0.0, 0.0))
         if stem.startswith("qgn_stat_"):
