@@ -148,8 +148,10 @@ func (s *Session) waitBoot(ctx context.Context, after int64, pattern string, tim
 	// From the boot's FIRST line, in pages: a query without a lower bound returns the newest 10000 lines, so a boot
 	// whose log arrives as one late burst (a release image brings its link up late and then sends everything) had the
 	// lines before those never looked at. A line printed once, early ("[menuwarm] done"), was then waited for until the
-	// timeout although it was in the log; a line that repeats (the home screen ping) hid it.
-	lastLine := int64(1)
+	// timeout although it was in the log; a line that repeats (the home screen ping) hid it. The scan starts at the
+	// boot's own first line id (store.FirstLine), not at a bound below it: that query takes over a minute on a big store.
+	var lastLine int64
+	started := false
 	matched := ""
 	for {
 		if boot == 0 {
@@ -160,8 +162,17 @@ func (s *Session) waitBoot(ctx context.Context, after int64, pattern string, tim
 		if boot != 0 && re == nil {
 			break
 		}
-		if boot != 0 {
-			ls, err := s.st.Lines(store.LineQuery{Device: s.ID, Boot: boot, After: lastLine, Limit: 10000})
+		if boot != 0 && !started {
+			first, err := s.st.FirstLine(boot)
+			if err != nil {
+				return BootReport{}, err
+			}
+			if first > 0 {
+				lastLine, started = first-1, true
+			}
+		}
+		if boot != 0 && started {
+			ls, err := s.st.Lines(store.LineQuery{Device: s.ID, Boot: boot, After: lastLine, Asc: true, Limit: 10000})
 			if err != nil {
 				return BootReport{}, err
 			}

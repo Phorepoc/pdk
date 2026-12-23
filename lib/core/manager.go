@@ -166,6 +166,11 @@ const rearmTries = 3
 // rearmSlotWait: how long a re-arm waits for the new boot to name its slot (a boot prints it within seconds).
 var rearmSlotWait = 150 * time.Second
 
+// slotGrace: how long the new boot, once it is there, is given to name its slot. An image that never prints the line
+// (a release image whose early log is not sent) otherwise held every push, re-arm and reboot for the whole
+// rearmSlotWait: the op came back two and a half minutes after the boot was up (2026-12-23, v0.24.13).
+var slotGrace = 20 * time.Second
+
 // rearmVerified checks where a re-arm landed. The phone answers a re-arm (phlink 'B') before it resets, so the answer
 // cannot tell whether U-Boot then started slot B: now and then (3 of ~25 re-arms in the boot history) the phone said
 // r=0 and came back on slot A all the same, and the next re-arm worked. A boot on slot A after a re-arm is re-armed
@@ -196,9 +201,18 @@ func (m *Manager) rearmVerified(ctx context.Context, ss *Session, caller, op str
 // waitSlot waits for the first boot after `after` to report its slot ("A" or "B").
 func waitSlot(ctx context.Context, ss *Session, after int64, limit time.Duration) (string, error) {
 	deadline := time.Now().Add(limit)
+	var seen time.Time // when the new boot was first there
 	for {
-		if h := ss.Health(); h.Boot > after && h.Slot != "" {
+		h := ss.Health()
+		if h.Boot > after && h.Slot != "" {
 			return h.Slot, nil
+		}
+		if h.Boot > after {
+			if seen.IsZero() {
+				seen = time.Now()
+			} else if time.Since(seen) > slotGrace {
+				return "", fmt.Errorf("boot #%d named no slot within %s", h.Boot, slotGrace)
+			}
 		}
 		if time.Now().After(deadline) {
 			return "", fmt.Errorf("no slot line within %s", limit)

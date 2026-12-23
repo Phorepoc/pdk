@@ -113,6 +113,15 @@ func (s *Store) LastBoot(dev string) (int64, error) {
 	return id.Int64, err
 }
 
+// FirstLine returns the id of a boot's first stored line (0 while it has none). A scan of one boot starts there: with a
+// lower bound far below the boot, the query walks every older line of the device to reach it (over a minute on a
+// store of 185 million lines).
+func (s *Store) FirstLine(boot int64) (int64, error) {
+	var id sql.NullInt64
+	err := s.rd.QueryRow(`SELECT MIN(id) FROM lines WHERE boot=?`, boot).Scan(&id)
+	return id.Int64, err
+}
+
 func (s *Store) SetBoot(id int64, field, value string) error {
 	if field != "slot" && field != "outcome" {
 		return fmt.Errorf("bad boot field %q", field)
@@ -195,6 +204,8 @@ type LineQuery struct {
 	Limit   int
 	// Floor: only ids above it, like After but keeping the newest-first selection (LinesWithin's windows)
 	Floor int64
+	// Asc: oldest first even without After (a scan from a boot's first line: see FirstLine)
+	Asc bool
 }
 
 // lineWindow: the ids LinesWithin searches per step (a variable for the tests)
@@ -270,7 +281,7 @@ func (s *Store) Lines(q LineQuery) ([]Line, error) {
 		args = append(args, "%"+likeEscape(g)+"%")
 	}
 	order := "DESC"
-	if q.After > 0 {
+	if q.After > 0 || q.Asc {
 		order = "ASC"
 	}
 	args = append(args, clamp(q.Limit, 500, 10000))
