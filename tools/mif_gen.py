@@ -72,6 +72,7 @@ ART_DIRS = [
     # OUR status-pane glyphs (core os/tools/statusicons/gen.py): searched first, named by the qgn_stat_* id avkon.rss asks for
     # OUR touch-keypad glyphs (backspace, shift, asterisk): their artwork is not in the 2010 release
     os.path.join(OS_ROOT, "data", "icons", "fep"),
+    os.path.join(OS_ROOT, "data", "icons", "system"),   # OUR start-up / shutdown picture
     os.path.join(OS_ROOT, "data", "icons", "status"),
     os.path.join(OS_ROOT, "data", "icons", "status", "tabler"),   # Tabler Icons (MIT), only the files the status indicators use
     os.path.join(OS_ROOT, "data", "icons", "app", "tabler"),   # Tabler Icons (MIT), the glyphs of APP_ / LINE_ALIASES the status set lacks
