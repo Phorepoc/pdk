@@ -8,6 +8,7 @@ D1 aifw aipluginfactory.cpp
 D1 akncapserver akneiksgcs.cpp
 D1 alfappservercore alfappui.cpp
 D1 alfappservercore alfbridge.cpp
+D1 alfappservercore alfhierarchymodel.cpp
 D1 alfappservercore alfscreen.cpp
 D1 alfappservercore alfstreamerbridge.cpp
 D1 alfappservercore alfstreamerserver.cpp
@@ -108,6 +109,8 @@ D1 libpthread mutex.cpp
 D1 libpthread pthread_mutex_destroy.cpp
 D1 libpthread pthread_mutex_trylock.cpp
 D1 libpthread pthread_mutex_unlock.cpp
+D1 splashscreen splashscreen.cpp
+D1 sysap sysapshutdownimage.cpp
 # libpthread: lock-free pthread_getspecific (core 5813025): getspecific and key_create are 76% the release's lines,
 # key_delete 73% (just under D1's 75%: the key node is kept on delete, so the release's free path is replaced)
 D1 libpthread pthread_getspecific.cpp
