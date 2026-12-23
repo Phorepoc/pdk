@@ -116,6 +116,23 @@ def add_fade_rows(text: str) -> str:
     return re.sub(r"(COLORTABLE[ \t]+IID=QsnOtherColors[^\n]*\n)((?:[ \t]*(?:RGB=0x[0-9a-fA-F]+|//)[^\n]*\n)+)([ \t]*END)", pad, text)
 
 
+TEXT_ROWS = 84      # QsnTextColors up to #84 (AknsConstants.h): #80 = button text, #82 / #83 = answer / reject, #84 = a pressed button's text
+
+
+def add_text_rows(text: str) -> str:
+    """A skin descriptor whose QsnTextColors table stops before the button texts -> the missing rows in the theme's own softkey
+    text colour (#13), which is made for the same surface. The 2010 themes carry 73 rows; a CAknButton found no row 80 and kept the toolkit's dark default, which was
+    hardly readable on a dark theme (Clock's "New Alarm"). #85, the calendar's underlined today, is left to the application."""
+    def pad(m):
+        rows = re.findall(r"RGB=(0x[0-9a-fA-F]+)", m.group(2))
+        if len(rows) < 13 or len(rows) >= TEXT_ROWS:
+            return m.group(0)
+        nl = "\r\n" if "\r\n" in m.group(0) else "\n"
+        return m.group(1) + m.group(2) + ("\tRGB=" + rows[12] + nl) * (TEXT_ROWS - len(rows)) + m.group(3)
+    return re.sub(r"(COLORTABLE[ \t]+IID=QsnTextColors[^\n]*\n)((?:[ \t]*(?:RGB=0x[0-9a-fA-F]+|//)[^\n]*\n|[ \t]*\r?\n)+)([ \t]*END)",
+                  pad, text)
+
+
 def bmp24(w: int, h: int, rgb: tuple[int, int, int]) -> bytes:
     """An uncompressed 24-bit BMP of one colour."""
     import struct
