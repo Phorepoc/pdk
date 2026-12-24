@@ -152,12 +152,14 @@ def main():
     # The SSM non-critical list: its first commands wait for KPSIdlePhase1Ok / KPSPhonePhase1Ok (WaitPsKeyExact, no time-out),
     # so when one key is never published nothing after them starts (watcher, schexe, lockapp, taskswitcher, the board's
     # commands) while the UI looks normal and every marker above is present (an intermittent stall). phvolume is one of the
-    # board's commands after that list's waits: it must start, in the minute after the home screen.
+    # board's commands after that list's waits: it must start, in the minute after the home screen. The 64-bit kernel logs no
+    # process starts: there it is the menu warm-up, the command right before it, which reports itself.
+    listdone = ('create phvolume.exe', '[menuwarm] started')
     for _ in range(18):
-        if lab.lines(any_=['create phvolume.exe'], limit=1):
+        if lab.lines(any_=listdone, limit=1):
             break
         time.sleep(5)
-    need['start-up list completed (phvolume started)'] = 'create phvolume.exe'
+    need['start-up list completed (phvolume started)'] = listdone
     alts = {what: (v if isinstance(v, tuple) else (v,)) for what, v in need.items()}
     got = lab.lines(any_=[a for v in alts.values() for a in v], limit=5000)
     for what, v in alts.items():
@@ -221,7 +223,7 @@ def main():
                     rec = None
                 continue
             mm = re.search(r'frames=(0x[0-9a-fA-F]+)', t)
-            if mm:
+            if mm and 'active second' not in t:                     # (that line counts one second's frames, not all)
                 counts.append(int(mm.group(1), 16))
         # the frame log must have SEEN the scenario, or the checks above prove nothing. Classic has no transition effects:
         # menu in, menu out, screen off and on change the picture a handful of times (8 on boot 1925); Alfred animates them
