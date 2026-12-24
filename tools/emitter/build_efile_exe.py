@@ -147,7 +147,9 @@ def _compile_efile(workdir: str) -> list[str]:
     """Compile the fileserver TUs (+ byte_pair.cia) to ARM objects in workdir; returns the object paths."""
     from mmp import nocase
     env = dict(os.environ, SYMCC_ARM="1")
-    srcs = [os.path.join(FS_DIR, d, n + ".cpp") for d, n in _FS_TUS]
+    # a corrected copy in core's toolchain/efile_exe/ (sf_thread.cpp) takes the place of the 2010 file
+    ours = {n: os.path.join(EE, n + ".cpp") for _, n in _FS_TUS}
+    srcs = [ours[n] if os.path.exists(ours[n]) else os.path.join(FS_DIR, d, n + ".cpp") for d, n in _FS_TUS]
     srcs.append(os.path.join(BE.B, "kernel", "arm", "byte_pair.cia"))
     srcs = [nocase(s) or s for s in srcs]
     srcs = [_patched(s, workdir) for s in srcs]
