@@ -21,6 +21,7 @@ D1 glxtagsbrowserviewplugin glxtagsbrowserviewplugin.cpp
 D1 glxtagsbrowserviewplugin glxtagsbrowserviewpluginproxy.cpp
 D1 glxuiutilities glxuiutility.cpp
 D1 mp3audioplaycontrollerplugin mp3audioplaycontrollerswdecoder.cpp
+D1 mpxmainview mpxmainviewimp.cpp
 D1 shwslideshowviewplugin shwslideshowviewplugin.cpp
 D1 voicerecorderutils vrutils.cpp
 D1 centralrepositorysrv shrepos.cpp
