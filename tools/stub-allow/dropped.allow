@@ -31,8 +31,13 @@ D15 avkon aknecs.cpp
 D1 avkon akndiscreetpopupcontrol.cpp
 D1 backend fdesc.cpp
 D1 backend ftable.cpp
+D1 backend handlefms.cpp
 D1 backend upipedesc.cpp
+D1 backend uredirdesc.cpp
+D1 backend usocket.cpp
 D1 backend utilityfuns.cpp
+D1 bitgdi fontbmp.cpp
+D1 bitgdi_nga fontbmp.cpp
 D11 c32 cc_utl.cpp
 D11 c32 cs_glob.cpp
 D11 c32 cs_log.cpp
@@ -55,6 +60,7 @@ D1 cookiemanager cookieclientdata.cpp
 D1 cshelp csxhhtmltopiccontainer.cpp
 D1 csplugin cspaudiostreams.cpp
 D1 csplugin cspdevsound.cpp
+D1 directgdi directgdifont.cpp
 D1 directgdiadapter swdirectgdibitblt.cpp
 D1 directgdiadapter swdirectgdidrawbmp.cpp
 D1 directgdiadapter swdirectgdimain.cpp
@@ -100,6 +106,7 @@ D1 hwrmvibraclient hwrmvibraimpl.cpp
 D1 javascriptcore snprintf.c
 D1 keyrouter keyrouter.cpp
 D1 libc getenv.c
+D1 libc getnameinfo.c
 D4 libc jmp_marm.cia
 D1 libc ualloc.cpp
 D1 libc ucrt0.cpp
@@ -109,6 +116,7 @@ D1 libpthread mutex.cpp
 D1 libpthread pthread_mutex_destroy.cpp
 D1 libpthread pthread_mutex_trylock.cpp
 D1 libpthread pthread_mutex_unlock.cpp
+D1 sanimctrl sanimctrl.cpp
 D1 splashscreen splashscreen.cpp
 D1 startup startupview.cpp
 D1 ssmcmd cmdcreateswp.cpp
@@ -279,4 +287,6 @@ D19 win1258 g_win1258.cpp
 D19 win874 g_win874.cpp
 # SoP64 twins (the 32-bit layer's <name>_sop64 builds for a 64-bit kernel): patched copies of the release's file
 D1 aknskinsrv_sop64 aknssrvchunklookup.cpp
+D1 bitgdi_sop64 fontbmp.cpp
+D1 directgdi_sop64 directgdifont.cpp
 D1 gdi_sop64 font.cpp
