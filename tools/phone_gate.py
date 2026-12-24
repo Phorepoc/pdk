@@ -181,6 +181,10 @@ def main():
 
     # 3. the scenario, watched by the frame log
     if not a.quick:
+        # the frame count before the scenario: the [mon] line comes only when something changed, so the first one after the
+        # scenario's start may already hold the final count
+        total = re.compile(r'^\s*frames=(0x[0-9a-fA-F]+)')
+        base = [int(x.group(1), 16) for x in (total.match(l['text']) for l in lab.lines(any_=['frames='], limit=3000)) if x]
         m = lab.mark()
         steps = [('key', dict(key='menu')), ('sleep', 2),
                  ('swipe', dict(x1=180, y1=520, x2=180, y2=140, ms=250)), ('sleep', 1),
@@ -201,7 +205,7 @@ def main():
         # (the kernel prints every hex value on a line of its own: a record = its header line + the value lines after it)
         frame = lab.lines(after=m, any_=['[EKERN][frame]', 'frames=', ' white%=', ' black%='], limit=1000)
         etesian = bool(lab.lines(any_=['chosen etesian'], limit=1))
-        counts, woke, rec = [], 0, None
+        counts, woke, rec = base[-1:], 0, None
         for l in frame:
             t = l['text']
             if 'WHITE frame' in t:
