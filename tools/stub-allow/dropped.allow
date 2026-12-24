@@ -12,6 +12,7 @@ D1 alfappservercore alfhierarchymodel.cpp
 D1 alfappservercore alfscreen.cpp
 D1 alfappservercore alfstreamerbridge.cpp
 D1 alfappservercore alfstreamerserver.cpp
+D1 amraudioplaycontrollerplugin amraudioplaycontrollerswdecoder.cpp
 D1 amraudiorecordcontrollerplugin amraudiorecordcontrollerswencoder.cpp
 D1 voicerecorderutils vrutils.cpp
 D1 centralrepositorysrv shrepos.cpp
