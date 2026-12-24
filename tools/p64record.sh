@@ -44,12 +44,17 @@ shift 2
     name=$( { g remote get-url origin 2>/dev/null || true; } | sed 's#\.git$##; s#.*[/:]##')
     name=${name:-$(basename "$(cd "$d" && pwd -P)")}
     seen="$seen$name "
+    # a board's 64-bit build copies its committed board-<arch>.conf over board.conf, the file phe reads: not a change
+    skip=.
+    for c in $(g ls-tree --name-only HEAD | grep '^board-.*\.conf$'); do
+      [ "$(g hash-object "$d/board.conf" 2>/dev/null)" != "$(g rev-parse "HEAD:$c")" ] || skip=':!board.conf'
+    done
     dirty=
-    [ -z "$(g status --porcelain --untracked-files=no 2>/dev/null)" ] || dirty=+dirty
+    [ -z "$(g status --porcelain --untracked-files=no -- "$skip" 2>/dev/null)" ] || dirty=+dirty
     echo "repo $name $(g rev-parse HEAD)$dirty"
     if [ -n "$dirty" ]; then
-      echo "diff $name $(g diff HEAD 2>/dev/null | sha256sum | cut -c1-12)"
-      g diff HEAD --name-only 2>/dev/null | head -40 | sed "s#^#changed $name #"
+      echo "diff $name $(g diff HEAD -- "$skip" 2>/dev/null | sha256sum | cut -c1-12)"
+      g diff HEAD --name-only -- "$skip" 2>/dev/null | head -40 | sed "s#^#changed $name #"
     fi
   done
   if [ -n "${PHOREPOC_RECORD_REPOS:-}" ]; then
