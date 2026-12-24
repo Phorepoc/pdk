@@ -111,10 +111,9 @@ GENERATED = [
     ("resource/apps/matrixmenudata.mbg", ".epoc32/include/matrixmenudata.mbg"),
     # the SWI policy: exported by the release only for non-S60 builds -> core's default (config/)
     ("system/data/swipolicy.ini", "config/swi/swipolicy.ini"),
-    # the organizer's alarm tones, decoded to WAV on the build host under their release names
-    # (python3 tools/transcode_tones.py)
-    ("data/sounds/digital/clock.aac", ".zdata-gen/tones/clock.aac"),
-    ("data/sounds/digital/alarm.aac", ".zdata-gen/tones/alarm.aac"),
+    # the organizer's alarm tones as WAV data under their release names: the image has no AAC decoder (core os/data/sounds)
+    ("data/sounds/digital/clock.aac", "data/sounds/clock.wav"),
+    ("data/sounds/digital/alarm.aac", "data/sounds/alarm.wav"),
 ]
 # never from here: SIS stubs (no software installer on the board)
 SKIP = ("system/install/",)
