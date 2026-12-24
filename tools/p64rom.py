@@ -31,6 +31,11 @@ import os
 import struct
 import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "emitter")]
+import e32image  # noqa: E402
+import romlimits  # noqa: E402
+
 UID1_EXE, UID1_DLL = 0x1000007A, 0x10000079
 KIND_FILE, KIND_EXE, KIND_DLL, KIND_DEVICE = 0, 1, 2, 3
 PATH_MAX = 96
@@ -76,6 +81,18 @@ def p64_info(data):
         p += 8 * n
         imps.append((name.lower(), max(ords) if ords else 0))
     return exports, imps
+
+
+def with_limits(rom, data):
+    """The EXE with the heap and stack limits of core/registry/rom_heap.tsv in its header, as rombuild.py gives them to a 32-bit one."""
+    own = struct.unpack_from("<III", data, 0x38)     # heap min, heap max, stack
+    new = romlimits.exe_limits(rom, *own, lp64=True)
+    if new == own:
+        return data
+    data = bytearray(data)
+    struct.pack_into("<III", data, 0x38, *new)
+    e32image.set_header_crc(data)
+    return bytes(data)
 
 
 def leaf(zpath):
@@ -124,6 +141,8 @@ def collect(pairs, image_dirs, secondary, omit=frozenset(), omitted=None):
                 continue
             uid1 = struct.unpack_from("<I", data, 0)[0]
             kind = KIND_EXE if uid1 == UID1_EXE else KIND_DLL
+            if kind == KIND_EXE:
+                data = with_limits(rom, data)
         else:
             host = src
             if not os.path.isfile(host):

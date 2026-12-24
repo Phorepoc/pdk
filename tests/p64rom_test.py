@@ -22,6 +22,7 @@ def image(exe, exports, imports):
     h[0x10:0x14] = b"PH64"
     struct.pack_into("<I", h, 0x54, len(imports))
     struct.pack_into("<I", h, 0x5C, exports)
+    struct.pack_into("<I", h, 0x64, len(h))
     struct.pack_into("<I", h, 0x6C, len(h))
     blk = bytearray(struct.pack("<I", len(imports)))
     for name, ords in imports:
@@ -60,6 +61,16 @@ def fails(argv):
 
 def main() -> int:
     with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "core", "registry"))
+        with open(os.path.join(d, "core", "registry", "rom_heap.tsv"), "w") as f:
+            f.write("# name heap-min heap-max stack\nefile.exe\t0x1000\t0x800000\t0x6000\nbig.exe\t0x1000\t0x800000\t0x90000\n")
+        os.environ["PHOREPOC_CORE"] = os.path.join(d, "core")
+        os.environ.pop("PHOREPOC_ADAPTATIONS", None)
+        lim = p64rom.romlimits.exe_limits
+        assert lim(r"sys\bin\EFILE.exe", 0, 0, 0) == (0x1000, 0x800000, 0x6000)
+        assert lim(r"sys\bin\efile.exe", 0x2000, 0x900000, 0x14000, lp64=True) == (0x2000, 0x900000, 0x14000)
+        assert lim(r"sys\bin\big.exe", 0, 0, 0, lp64=True)[2] == 0x100000
+        assert lim(r"sys\bin\other.exe", 0, 0, 0, lp64=True) == (0x1000, 0x200000, 0x2000)
         args, img = setup(d, [("euser.dll", [2]), ("bafl.dll", [3])])
         out = os.path.join(d, "rom.bin")
         assert p64rom.main([args, out, "--images", img, "--builtin-device", r"sys\bin\esoundsc.ldd=ldd:3"]) == 0
@@ -72,7 +83,13 @@ def main() -> int:
                          r"sys\bin\esoundsc.ldd"], paths
         assert [e[1] for e in ents] == [2, 2, 1, 0, 3] and [e[2] for e in ents] == [0, 0, 1, 0, 0]
         exe = ents[2]
-        assert blob[exe[3]:exe[3] + exe[4]] == open(os.path.join(img, "efile.exe"), "rb").read()
+        packed, own = blob[exe[3]:exe[3] + exe[4]], open(os.path.join(img, "efile.exe"), "rb").read()
+        assert packed[:0x14] + packed[0x18:0x38] + packed[0x44:] == own[:0x14] + own[0x18:0x38] + own[0x44:]
+        # the limits: the table's line, the stack doubled for 64-bit frames, with a header checksum that fits
+        assert struct.unpack_from("<III", packed, 0x38) == (0x1000, 0x800000, 0xC000)
+        chk = bytearray(packed)
+        p64rom.e32image.set_header_crc(chk)
+        assert bytes(chk) == packed
     with tempfile.TemporaryDirectory() as d:   # an ordinal past bafl's 3 exports
         args, img = setup(d, [("bafl.dll", [4])])
         assert fails([args, os.path.join(d, "rom.bin"), "--images", img])

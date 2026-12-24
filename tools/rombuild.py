@@ -25,6 +25,9 @@ import struct
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import romlimits  # noqa: E402
+
 CPU_X86 = 0x1000
 
 UID1_EXE = 0x1000007A
@@ -111,33 +114,10 @@ def _cap_override(zname):
 
 
 
-# EXE heap/stack limits: an mmp sets EPOCHEAPSIZE for the emulator only (#ifdef WINS: WSERV's 3 MB), a device
-# ROM raises it at rombuild time (iby HEAPMAX).  core/registry/rom_heap.tsv holds Phorepoc's own values (name, heap min,
-# heap max, stack; hex), a layer's registry/rom_heap.tsv overrides lines of it; every EXE gets max(its own, the
-# table's), and an unlisted EXE's heap max is at least 2 MB.  ROM_HEAP_LIMITS=0 = the image's own values.
-_LIMITS = None
-def _exe_limits(img):
-    global _LIMITS
-    hmin, hmax, stk = img.heap_min or 0x1000, img.heap_max or 0x100000, img.stack or 0x2000
-    if not img.is_exe or os.environ.get("ROM_HEAP_LIMITS", "1") == "0":
-        return dict(stack_size=stk, heap_min=hmin, heap_max=hmax)
-    if _LIMITS is None:
-        _LIMITS = {}
-        t = os.path.join(os.environ.get("PHOREPOC_CORE") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "core"), "registry", "rom_heap.tsv")
-        # then each layer's own registry/rom_heap.tsv (PHOREPOC_ADAPTATIONS order, a later line wins): a board sizes its
-        # limits to its own RAM without changing the defaults the other boards get
-        tables = [t] + [os.path.join(a, "registry", "rom_heap.tsv")
-                        for a in os.environ.get("PHOREPOC_ADAPTATIONS", "").split(":") if a]
-        for t in tables:
-            if not os.path.isfile(t):
-                continue
-            for line in open(t, encoding="utf-8"):
-                if line.strip() and not line.startswith("#"):
-                    n, a, b, c = line.split()
-                    _LIMITS[n.lower()] = (int(a, 16), int(b, 16), int(c, 16))
-    name = img.zname.replace("/", "\\").split("\\")[-1].lower()
-    nmin, nmax, nstk = _LIMITS.get(name, (0, 0x200000, 0))
-    return dict(stack_size=max(stk, nstk), heap_min=max(hmin, nmin), heap_max=max(hmax, nmax))
+def _exe_limits(img):   # EXE heap/stack limits: romlimits.py (core/registry/rom_heap.tsv)
+    own = (img.heap_min or 0x1000, img.heap_max or 0x100000, img.stack or 0x2000)
+    hmin, hmax, stk = romlimits.exe_limits(img.zname, *own) if img.is_exe else own
+    return dict(stack_size=stk, heap_min=hmin, heap_max=hmax)
 
 def uid_checksum(uid1, uid2, uid3):
     """The Symbian UID checksum (odd/even byte interleave rotate)."""
