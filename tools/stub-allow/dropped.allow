@@ -111,6 +111,8 @@ D1 libpthread pthread_mutex_trylock.cpp
 D1 libpthread pthread_mutex_unlock.cpp
 D1 splashscreen splashscreen.cpp
 D1 startup startupview.cpp
+D1 ssmcmd cmdcreateswp.cpp
+D1 ssmcmd cmdreqswpchange.cpp
 D1 sysap sysapshutdownimage.cpp
 # libpthread: lock-free pthread_getspecific (core 5813025): getspecific and key_create are 76% the release's lines,
 # key_delete 73% (just under D1's 75%: the key node is kept on delete, so the release's free path is replaced)
@@ -131,6 +133,8 @@ D1 mmfaudiotonecontroller mmfaudiotonecontroller.cpp
 D1 mmrcserver mmrcserverrulemanager.cpp
 D1 mmwidgets mmgridcontainer.cpp
 D1 mmwidgets mmlistboxcontainer.cpp
+D1 mpxsqlitedbplugin mpxdbplugin.cpp
+D1 mpxsqlitepodcastdbplugin mpxpodcastdbplugin.cpp
 D1 msgmedia mmsconformance.cpp
 D1 msgs msvdbadapter.cpp
 D1 nsmldshostserver nsmldshostsession.cpp
