@@ -574,11 +574,42 @@ def implicit_census(src: str, flags: list[str]) -> None:
             fh.write("\n".join(hits) + "\n")
 
 
+CAST_CENSUS = os.environ.get("LP64_CAST_CENSUS")   # a report path: opt-in, see cast_census()
+
+
+def cast_census(src: str, flags: list[str]) -> None:
+    """An address put into a TInt is cut to 32 bits on a 64-bit build: -fpermissive turns the compiler's error into a
+    warning and -w hides it (the MP3 controller handed its codec half an address, every MP3 file ended with an error).
+    Re-run each TU syntax-only and append every such cast, and every cast of a smaller integer back to an address, to
+    the report. Many are harmless (keys, trace output): to be read by hand. Opt-in (LP64_CAST_CENSUS=<file>)."""
+    cmd = [CC, *[f for f in flags if f != "-w"], "-fsyntax-only", "-Wno-all", "-Wint-to-pointer-cast", src]
+    if src.endswith(".c"):
+        cmd.insert(-1, "-Wpointer-to-int-cast")
+    shim = os.path.join(CASESHIM, hashlib.sha1(" ".join(flags).encode()).hexdigest()[:12])
+    if local_case_shim(src, flags, shim):
+        cmd[1:1] = ["-I", shim]
+    for _ in range(5):
+        r = run(cmd, cwd=BUILD)
+        if r.returncode == 0 or not case_shim(r.stderr, src, flags, shim):
+            break
+        if shim not in cmd:
+            cmd[1:1] = ["-I", shim]
+    hits = [l for l in (r.stdout + r.stderr).splitlines() if "loses precision" in l or "int-to-pointer-cast]" in l
+            or "pointer-to-int-cast]" in l]
+    if r.returncode:
+        hits.append(f"NOT CHECKED {src}")
+    if hits:
+        with open(CAST_CENSUS, "a") as fh:
+            fh.write("\n".join(hits) + "\n")
+
+
 def compile_one(src: str, obj: str, flags: list[str]) -> tuple[str, int, str]:
     if RETURN_CENSUS:
         return_census(src, flags)
     if IMPLICIT_CENSUS:
         implicit_census(src, flags)
+    if CAST_CENSUS:
+        cast_census(src, flags)
     cmd = [CC, *flags, "-c", src, "-o", obj, "-MMD", "-MF", obj + ".d"]
     # up to date = the same compiler, command and file contents as when the object was made (objcache.py)
     key = OC.make_key(CC, [CC, *flags, "-c", src])
