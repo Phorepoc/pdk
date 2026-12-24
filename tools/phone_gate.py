@@ -210,6 +210,11 @@ def main():
             t = l['text']
             if 'WHITE frame' in t:
                 fails.append('white frame: %s' % t.strip())
+            # a frame's own number is a count too: the total comes every 5 s only when something else changed, and a scenario between
+            # two of them looked like 0 frames
+            mm = re.search(r'\[frame\].*#(0x[0-9a-fA-F]+)', t)
+            if mm:
+                counts.append(int(mm.group(1), 16))
             if 'first frame after screen-on' in t:
                 woke += 1
                 rec = {}
@@ -234,7 +239,7 @@ def main():
         rend = lab.lines(any_=['UI renderer key 4'], limit=5)
         classic = any('CLASSIC render stages' in l['text'] for l in rend)
         print('  renderer: %s' % ('Classic' if classic else 'Alfred'))
-        seen = counts[-1] - counts[0] if len(counts) >= 2 else 0
+        seen = max(counts) - counts[0] if len(counts) >= 2 else 0
         if seen < (5 if classic else 10):
             fails.append('frame log saw only %d frames during the scenario (not sampling what the panel shows?)' % seen)
         if not woke:
