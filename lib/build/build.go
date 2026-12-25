@@ -196,10 +196,10 @@ func (e *Env) InContainer(cmd ...string) error {
 	return c.Run()
 }
 
-// romScript runs the ROM build quietly into a log. FAST=1 keeps the core images; LEAVE_TRACE=1 builds the traced
-// core images (the [LEAVE]/SSM lines).
+// romScript runs the ROM build quietly into a log. FAST=1 keeps the core images; LEAVE_TRACE=1 builds the traced core
+// images (the [LEAVE] lines). Off by default: the trace writes to the serial port synchronously, thousands of lines a minute.
 const romScript = `mkdir -p "$PHOREPOC_BUILD" && \
-  FAST="${FAST:-1}" LEAVE_TRACE="${LEAVE_TRACE:-1}" BOOT="$1" SECONDARY_IMAGE="${SECONDARY_IMAGE:-efile.exe}" \
+  FAST="${FAST:-1}" LEAVE_TRACE="${LEAVE_TRACE:-0}" BOOT="$1" SECONDARY_IMAGE="${SECONDARY_IMAGE:-efile.exe}" \
   bash tools/make_phorepoc_rom.sh > "$PHOREPOC_BUILD/rom-$1.log" 2>&1 \
   && echo "ROM ok ($(grep -a -m1 images "$PHOREPOC_BUILD/rom-$1.log" | cut -c1-100))" \
   || { echo "ROM FAILED:"; tail -5 "$PHOREPOC_BUILD/rom-$1.log"; exit 1; }`
