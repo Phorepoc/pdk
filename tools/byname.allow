@@ -1,0 +1,151 @@
+# Libraries and programs that images name but no image carries, with the reason (tools/byname_audit.py, docs/stub-audit.md).
+# A name without a line fails the build of an image. "open" = something a user can miss: every such line is work to do.
+#
+#reason open      a part of a function the images offer or should offer; to be built
+#reason feature   belongs to a function that the images leave out as a whole (DRM, device management and firmware update, synchronisation,
+#                 voice recognition, web widgets, network positioning, internet calls, device encryption)
+#reason startlist only the release's start-up lists name it; the program itself was never published, or its function is left out
+#reason adapt     the phone maker's part behind a reference plug-in; the reference plug-in answers without it
+#reason board     only some boards carry it
+#reason core      in the ROM, but the image recipe adds it itself, outside the list the audit reads
+#reason text      a word in a text or a pattern, nothing that is loaded
+
+# e-mail: the server parts of IMAP, POP and SMTP, and the program that sends waiting mail
+imps.dll open
+pops.dll open
+smts.dll open
+autosend.exe open
+# multimedia messages: the part that sends and receives
+mmssrv.dll open
+# parser of business cards and calendar entries that arrive as a message
+gfp.dll open
+# sending a file that carries usage rights from one program to another
+ftokenserver.exe open
+# rights of scripts
+rtsecmgrserver.exe open
+sortutilimpl.dll open
+keyeventfw.dll open
+commonuimpengineapiloader.dll open
+crpkcs12.dll open
+secsettingsserver.exe open
+securityobserver.exe open
+simstatus.dll open
+trui.exe open
+usbsvr.exe open
+usbwatcher.exe open
+profilesettingsmonitor.exe open
+rlock.exe open
+thumbagdaemon.exe open
+locationmanagerserver.exe open
+pslnbrowserlaunchloader.dll open
+updatesystemcolorlist.exe open
+aknkeyrotator.dll open
+aknpictographimpl.dll open
+graphicsresourcewrapper.dll open
+dialutils.dll open
+dnsproxy.exe open
+blacklistserver.exe open
+cbsserver.exe open
+sensordatacompensatorplugin.dll open
+mdswatchdog.exe open
+alwaysonlinestarter.exe open
+emailservermonitor.exe open
+gsserver.exe open
+bsinstall.exe open
+cafhelper.dll open
+ssmmapperutilstub.dll open
+hwvg.dll open
+atsoundserverclient.dll open
+
+# DRM
+drmbb5keystorage.dll feature
+drmindividualconstraintextension.dll feature
+drmutilitydmgrwrapper.dll feature
+mmfdrmpluginserver.exe feature
+wmdrmclientwrapper.dll feature
+wmdrmdlawrapper.dll feature
+wmdrmfileserver.exe feature
+# device management, firmware update, device encryption
+adtupdater.exe feature
+devenccommonutils.dll feature
+devencstarter.exe feature
+devencui.exe feature
+dmeventnotifier.exe feature
+dmutilserver.exe feature
+fotaschedulehandler.exe feature
+iaupdatebg.exe feature
+provisioningsc.exe feature
+# synchronisation
+cctautosync.exe feature
+nsmldmagent.dll feature
+nsmldmcallbackserver.exe feature
+nsmldsagent.dll feature
+nsmlhttp.dll feature
+nsmlobexclient.dll feature
+nsmlobexserverbinding.dll feature
+nsmlobexusbclient.dll feature
+# voice recognition
+vcommandhandler.dll feature
+vcommandmanager.exe feature
+voiceuinamedialer.dll feature
+voiceuirecognition.dll feature
+vuivoicerecognition.exe feature
+# web widgets and the release's web engine
+browserengine.dll feature
+wgtwidgetlauncher.exe feature
+widgetlauncher.exe feature
+# network positioning
+epos_omasupllistener.exe feature
+lbsroot.exe feature
+lbtserver.exe feature
+# internet calls, push to talk
+cchserver.exe feature
+ippushman.exe feature
+logsserviceextension.dll feature
+pocstarter.exe feature
+sipprofilesrv.exe feature
+
+backgroundanimhost.exe startlist
+dcmostartupcustcmd.dll startlist
+hsapplication.exe startlist
+hsapplicationlauncher.exe startlist
+javacaptain.exe startlist
+locod.exe startlist
+rdseventobserver.exe startlist
+sysstart.exe startlist
+xnthemeserver.exe startlist
+
+extversioninfoplugin.dll adapt
+saaemergencycallrfadaptation.dll adapt
+saamiscadaptation.dll adapt
+saartcadaptation.dll adapt
+saasimadaptation.dll adapt
+saastateadaptation.dll adapt
+sysutilplugin.dll adapt
+
+alfserver.exe board
+phebtboot.exe board
+phedispmode.exe board
+pheffmpeg.dll board
+pherecenc.dll board
+pheupdagent.exe board
+phfs.exe board
+phwebtest.exe board
+ssmtest.exe board
+
+efile.exe core
+efsrv.dll core
+ekern.exe core
+euser.dll core
+hal.dll core
+
+08x.dll text
+eka1_entry_stub.dll text
+fepswitch.exe text
+halsettings.exe text
+mcele.dll text
+mcese.dll text
+opheblehost.dll text
+phorepoc-ssl.dll text
+powershell.exe text
+pwsh.exe text

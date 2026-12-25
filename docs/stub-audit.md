@@ -165,3 +165,9 @@ The list per component is in `stub-audit-replaced-sources.md`.
   only ones; touches the ROM-args scripts of every board); real C32 on ARM (D11, wants a phone run); the SAT menu handler (D12) needs the
   SAT server running without a SIM, which is the same real "no modem" adaptation as D13 (licensee TSY / simatktsy).
 * **R10 rcse:** the real engine is in `sf.app.iptelephony/richcallsettingsengine/rcse2`; still held (SIP framework, CenRep, boot test).
+
+## Parts that are loaded by name
+
+A stub is a call without a provider. The opposite gap is a provider that is loaded by name (`RLibrary::Load`, `RProcess::Create`, a name in a resource file) and is in no image: nothing fails at build time, and on the device the call returns `KErrNotFound`, mostly without a word. The alarm clock was silent that way, and e-mail has no server parts.
+
+`tools/byname_audit.py check` runs after the stub audit of every board build. It reads all images the ROM stages, collects every `name.dll` and `name.exe` in them (8-bit and 16-bit text) and fails on a name that no ROM file carries and that has no line in `tools/byname.allow`. `byname_audit.py report` prints every such name with its reason and the images that mention it. The lines with the reason `open` are work to do: each stands for a function that a user can miss.

@@ -206,6 +206,15 @@ runs:
       shell: bash
       run: python3 pdk/tools/stub_audit.py check --arch "$PHOREPOC_ARCH"
 
+    # a part that is only loaded by name leaves no trace when it is missing: the call fails on the device, silently
+    - name: By-name audit (libraries and programs the images name but do not carry)
+      if: inputs.images == 'true' && inputs.core_arch == ''
+      shell: bash
+      run: |
+        # (this action comes from main, pdk/ from the board's lock file: an older pin has no such tool)
+        [ -f pdk/tools/byname_audit.py ] || { echo "the pinned pdk has no by-name audit"; exit 0; }
+        python3 pdk/tools/byname_audit.py check
+
     - name: Checksums + provenance
       if: inputs.images == 'true' && inputs.core_arch == ''
       shell: bash
