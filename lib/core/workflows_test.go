@@ -47,13 +47,8 @@ func TestPushWaitReportsTheNewBoot(t *testing.T) {
 	if err := writeFile(p, img); err != nil {
 		t.Fatal(err)
 	}
-	// the rig's first boot (slot A) registers asynchronously: read "before" only once it has, or the wait takes
-	// boot #1 itself for the new boot and never sees slot B
-	for deadline := time.Now().Add(10 * time.Second); r.s.Health().Boot == 0; time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the rig never booted")
-		}
-	}
+	// read "before" only once boot #1 is recorded, or the wait takes it for the new boot and never sees slot B
+	waitFirstBoot(t, r)
 	before := r.s.Health().Boot
 	res, err := r.m.Exec(ctx(t, 60*time.Second), r.s, "test", "push", device.Args{"file": p, "unverified": true, "wait": "running slot B", "wait_timeout_s": 30})
 	if err != nil {
@@ -79,6 +74,17 @@ func TestPushWaitReportsTheNewBoot(t *testing.T) {
 	}
 }
 
+// waitFirstBoot returns once the rig's first boot (slot A) is recorded, which happens asynchronously: a push that starts before
+// takes that record for a reset of the phone and stops.
+func waitFirstBoot(t *testing.T, r *rig) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); r.s.Health().Boot == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the rig never booted")
+		}
+	}
+}
+
 func anyContains(ls []string, s string) bool {
 	for _, l := range ls {
 		if strings.Contains(l, s) {
@@ -91,6 +97,7 @@ func anyContains(ls []string, s string) bool {
 // A re-arm the phone answers but that still comes back on slot A is re-armed again (Manager.Exec).
 func TestRearmRetriesWhenSlotALanded(t *testing.T) {
 	r := newRig(t, 30)
+	waitFirstBoot(t, r)
 	img := make([]byte, 4096)
 	p := filepath.Join(t.TempDir(), "symbian.img")
 	if err := os.WriteFile(p, img, 0o644); err != nil {
@@ -118,6 +125,7 @@ func TestRearmRetriesWhenSlotALanded(t *testing.T) {
 
 func TestPushRearmsWhenSlotALanded(t *testing.T) {
 	r := newRig(t, 30)
+	waitFirstBoot(t, r)
 	p := filepath.Join(t.TempDir(), "symbian.img")
 	if err := os.WriteFile(p, make([]byte, 4096), 0o644); err != nil {
 		t.Fatal(err)
