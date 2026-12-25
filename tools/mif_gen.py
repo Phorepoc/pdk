@@ -82,6 +82,12 @@ ART_DIRS = [
                  "config", "model"),
     os.path.join(BASE, "../symbian-rcl3/oss.FCL.sf.mw.uiresources", "skins", "AknSkinContent", "srcdata", "haze"),
     os.path.join(BASE, "../symbian-rcl3/oss.FCL.sf.mw.uiresources", "skins", "AknSkinContent", "srcdata", "jing"),
+    # pictures the release carries in the folder of ONE program while others ask for them too (last: they only fill gaps)
+    os.path.join(BASE, "oss.FCL.sf.mw.classicui", "uifw", "AvKon", "smileyicons"),   # the smileys of messages
+    os.path.join(BASE, "oss.FCL.sf.app.photos", "data", "Wait"),   # the wait ring: Photos, the video player, messages, the radio
+    os.path.join(BASE, "../symbian-rcl3/oss.FCL.sf.mw.inputmethods", "textinput", "peninputgenericitut", "srcdata", "graphics"),
+    os.path.join(BASE, "../symbian-rcl3/oss.FCL.sf.app.webuis", "browserui", "browser", "data"),   # leave full screen
+    os.path.join(BASE, "../symbian-rcl3/oss.FCL.sf.app.homescreen", "menufw", "menusuites", "foldersuite", "gfx"),   # move arrows
 ]
 PLACEHOLDER = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                '<!-- OURS: placeholder; this icon\'s artwork is not part of the 2010 open release -->\n'
@@ -304,6 +310,14 @@ RELEASE_ALIASES = {
     "qgn_prop_fusionplayer_tb_next_focused": "qgn_indi_mup4_forward_focused", "qgn_prop_fusionplayer_tb_prev": "qgn_indi_mup4_rewind",
     "qgn_prop_fusionplayer_tb_prev_dimmed": "qgn_indi_mup4_rewind_dimmed",
     "qgn_prop_fusionplayer_tb_prev_focused": "qgn_indi_mup4_rewind_focused",
+    "qgn_indi_onimage_audio": "qgn_prop_file_audio", "qgn_indi_mp_ongoing_interrupt": "qgn_indi_mup4_pause",
+    "qgn_indi_mms_play": "qgn_indi_mup4_play", "qgn_indi_mms_pause": "qgn_indi_mup4_pause", "qgn_graf_mms_play": "qgn_indi_mup4_play",
+    # moving an icon in the menu
+    "qgn_indi_org_arrow_up": "qgn_move_arrow_top", "qgn_indi_org_arrow_down": "qgn_move_arrow_bottom",
+    "qgn_indi_org_arrow_left": "qgn_move_arrow_left", "qgn_indi_org_arrow_right": "qgn_move_arrow_right",
+    # the arrow keys of the touch keypad
+    "qgn_indi_fep_arrow_up": "qgn_graf_scroll_arrow_up", "qgn_indi_fep_arrow_down": "qgn_graf_scroll_arrow_down",
+    "qgn_indi_fep_arrow_left": "qgn_graf_scroll_arrow_left", "qgn_indi_fep_arrow_right": "qgn_graf_scroll_arrow_right",
     # calls: the same call state (conference, second line, no ciphering)
     "qgn_indi_call_active_2": "qgn_indi_call_active", "qgn_indi_call_active_conf": "qgn_indi_call_active",
     "qgn_indi_call_active_conf_cyph_off": "qgn_indi_call_active", "qgn_indi_call_active_cyph_off": "qgn_indi_call_active",
