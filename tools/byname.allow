@@ -10,11 +10,6 @@
 #reason core      in the ROM, but the image recipe adds it itself, outside the list the audit reads
 #reason text      a word in a text or a pattern, nothing that is loaded
 
-# e-mail: the server parts of IMAP, POP and SMTP, and the program that sends waiting mail
-imps.dll open
-pops.dll open
-smts.dll open
-autosend.exe open
 # multimedia messages: the part that sends and receives
 mmssrv.dll open
 # parser of business cards and calendar entries that arrive as a message

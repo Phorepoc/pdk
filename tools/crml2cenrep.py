@@ -79,7 +79,7 @@ def confml_defaults(paths: list[str]) -> dict:
 
 
 def _policy(elems) -> str:
-    parts = []
+    parts = {}
     # read policies first: CIniFileIn parses "<rd...> <wr...>" in that order, and a cap_rd that
     # FOLLOWS a cap_wr is taken for the next setting ("Invalid single setting id" -> KErrCorrupt)
     elems = sorted(elems, key=lambda a: not a.get("type", "R").upper().startswith("R"))
@@ -91,13 +91,15 @@ def _policy(elems) -> str:
         caps = ",".join(c for c in re.split(r"[\s,]+", a.get("capabilities") or "") if c)
         sid = a.get("sid")
         if sid:
-            parts.append(f"sid_{kind}={sid}")
+            parts[f"sid_{kind}"] = sid
         if caps:
             low = caps.lower()
-            parts.append(f"cap_{kind}=" + (low if low in ("alwayspass", "alwaysfail") else caps))
-    # the same policy twice (widgetinstaller_1028281F.crml repeats its <access type="R">): a second
-    # cap_rd is taken for the next setting -> KErrCorrupt, the whole repository fails to open
-    return " ".join(dict.fromkeys(parts))
+            # one rule per kind: a second cap_rd is taken for the next setting -> KErrCorrupt, the whole repository fails to open
+            # (widgetinstaller_1028281F.crml repeats its <access type="R">; imum_102071F1.crml has ReadDeviceData and then AlwaysPass:
+            # no mailbox could be created). "Always" includes the other rule, otherwise the last one counts.
+            if parts.get(f"cap_{kind}") != "alwayspass":
+                parts[f"cap_{kind}"] = low if low in ("alwayspass", "alwaysfail") else caps
+    return " ".join(f"{k}={v}" for k, v in parts.items())
 
 
 def _value(typ: str, text: str | None) -> str:

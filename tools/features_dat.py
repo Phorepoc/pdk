@@ -83,6 +83,12 @@ def main(out: str) -> None:
     # KFeatureIdSeamlessLinks (1074): links into the device maker's download pages ("Download themes" in the Themes list and the
     # like). There is no such service, and the library that would open them is not in the images: the entries did nothing.
     entries[1074] = 0
+    # KFeatureIdFfEmailFramework (135): the separate Mail program. The images have none (the release's is a Qt program); with the
+    # feature on, Messages hides its own mailboxes, their settings and the wizard that sets one up, so there was no e-mail at all.
+    entries[135] = 0
+    # KFeatureIdEmailMceIntegration (126): Messages leaves the mailboxes to the mail program that a setting names, and the release's
+    # setting names that same missing program: a mailbox set up by the user was not in the main list, there was no way back to it.
+    entries[126] = 0
     blob = struct.pack("<IHHII", 0x74616566, 1, 0, len(entries), len(DSR))
     for uid in sorted(entries):
         blob += struct.pack("<III", uid, entries[uid], 0)

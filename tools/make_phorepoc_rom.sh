@@ -308,7 +308,8 @@ if [ -n "${BOOT:-}" ]; then
   python3 "$TOOLS/x32_rom_args.py" > "$ARGS"
   CGEN="$BUILD/cenrep-gen"
   # the base set once (.base = complete; a folder holding only the media apps used to skip it: no 102858f2)
-  [ -f "$CGEN/.base" ] || { python3 "$TOOLS/crml2cenrep.py" "$CGEN" >/dev/null && touch "$CGEN/.base"; }
+  CGSUM=$(cksum < "$TOOLS/crml2cenrep.py")   # a build tree that is used again follows a changed generator
+  [ "$(cat "$CGEN/.base" 2>/dev/null)" = "$CGSUM" ] || { python3 "$TOOLS/crml2cenrep.py" "$CGEN" >/dev/null && echo "$CGSUM" > "$CGEN/.base"; }
   # the media apps (Voice Recorder, FM Radio, Video Player, Photos): their crml/confml repositories (RCL_3 app packages are not in the default set)
   python3 "$TOOLS/crml2cenrep.py" "$CGEN" ../symbian-rcl3/oss.FCL.sf.app.voicerec ../symbian-rcl3/oss.FCL.sf.app.radio oss.FCL.sf.app.videoplayer ../symbian-rcl3/oss.FCL.sf.app.photos >/dev/null
   declare -A CENREP=()
@@ -477,7 +478,8 @@ elif [ "${GUI:-0}" = 1 ]; then
     # overridden by OS_ROOT/config/cenrep_files.txt)
     CGEN="$BUILD/cenrep-gen"
     # the base set once (.base = complete; a folder holding only the media apps used to skip it: no 102858f2)
-    [ -f "$CGEN/.base" ] || { python3 "$TOOLS/crml2cenrep.py" "$CGEN" >/dev/null && touch "$CGEN/.base"; }
+    CGSUM=$(cksum < "$TOOLS/crml2cenrep.py")   # a build tree that is used again follows a changed generator
+    [ "$(cat "$CGEN/.base" 2>/dev/null)" = "$CGSUM" ] || { python3 "$TOOLS/crml2cenrep.py" "$CGEN" >/dev/null && echo "$CGSUM" > "$CGEN/.base"; }
     declare -A CENREP=()
     for f in "$CGEN"/*.txt; do u=${f##*/}; u=${u%.txt}; CENREP[${u,,}]="$f"; done
     while IFS= read -r f; do
