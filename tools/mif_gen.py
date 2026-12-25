@@ -252,6 +252,22 @@ APP_ALIASES = {
     # Settings
     "qgn_prop_set_device_tab4": "device-mobile", "qgn_prop_set_network_tab4": "antenna-bars-5",
     "qgn_prop_cams_set_image_tab2": "photo", "qgn_prop_cams_set_video_tab2": "video",
+    # the kind of mobile data connection beside the signal bars (the antenna's place while the phone is attached)
+    "qgn_indi_signal_gprs_attach": "signal-g", "qgn_indi_signal_gprs_context": "signal-g",
+    "qgn_indi_signal_gprs_multipdp": "signal-g", "qgn_indi_signal_gprs_suspended": "signal-g",
+    "qgn_indi_signal_pd_attach": "signal-g", "qgn_indi_signal_pd_context": "signal-g", "qgn_indi_signal_pd_multipdp": "signal-g",
+    "qgn_indi_signal_pd_suspended": "signal-g", "qgn_indi_signal_egprs_icon": "signal-e",
+    "qgn_indi_signal_egprs_attach": "signal-e", "qgn_indi_signal_egprs_context": "signal-e",
+    "qgn_indi_signal_egprs_multipdp": "signal-e", "qgn_indi_signal_egprs_suspended": "signal-e",
+    "qgn_indi_signal_wcdma_icon": "signal-3g", "qgn_indi_signal_wcdma_attach": "signal-3g",
+    "qgn_indi_signal_wcdma_context": "signal-3g", "qgn_indi_signal_wcdma_multipdp": "signal-3g",
+    "qgn_indi_signal_wcdma_suspended": "signal-3g", "qgn_indi_signal_hsdpa_icon": "signal-h",
+    "qgn_indi_signal_hsdpa_attach": "signal-h", "qgn_indi_signal_hsdpa_context": "signal-h",
+    "qgn_indi_signal_hsdpa_multipdp": "signal-h", "qgn_indi_signal_hsdpa_suspended": "signal-h",
+    "qgn_indi_signal_no_service": "antenna-bars-off", "qgn_indi_signal_offline": "plane",
+    # the message editor
+    "qgn_prop_folder_message_tab1": "mail", "qgn_prop_folder_sms_tab1": "mail", "qgn_prop_folder_message_attach_tab1": "paperclip",
+    "qgn_indi_msg_list_tab1": "list",
 }
 ART_ALIASES.update(APP_ALIASES)
 
@@ -331,6 +347,54 @@ RELEASE_ALIASES = {
     "qgn_indi_call_voip_disconn_conf": "qgn_indi_call_disconn", "qgn_indi_call_voip_held": "qgn_indi_call_held",
     "qgn_indi_call_voip_held_conf": "qgn_indi_call_held", "qgn_indi_call_voip_waiting_1": "qgn_indi_call_waiting_1",
     "qgn_indi_call_voip_waiting_2": "qgn_indi_call_waiting_2",
+    # smileys: the still picture of an animated one
+    "qgn_indi_smiley_coffee": "qgn_indi_smiley_anim_coffee", "qgn_indi_smiley_connive": "qgn_indi_smiley_anim_connive",
+    "qgn_indi_smiley_denial": "qgn_indi_smiley_anim_denial", "qgn_indi_smiley_flirt": "qgn_indi_smiley_anim_flirt",
+    "qgn_indi_smiley_frustrated": "qgn_indi_smiley_anim_frustrated", "qgn_indi_smiley_gum": "qgn_indi_smiley_anim_gum",
+    "qgn_indi_smiley_idea": "qgn_indi_smiley_anim_idea", "qgn_indi_smiley_innocent": "qgn_indi_smiley_anim_innocent",
+    "qgn_indi_smiley_laugh": "qgn_indi_smiley_anim_laugh", "qgn_indi_smiley_party": "qgn_indi_smiley_anim_party",
+    "qgn_indi_smiley_run": "qgn_indi_smiley_anim_run", "qgn_indi_smiley_silly": "qgn_indi_smiley_anim_silly",
+    "qgn_indi_smiley_sleep": "qgn_indi_smiley_anim_sleep", "qgn_indi_smiley_surprised": "qgn_indi_smiley_anim_surprised",
+    # wait and progress bars, sliders (older names of the same parts)
+    "qgn_graf_wait_bar_1": "qgn_graf_bar_wait_1", "qgn_graf_wait_bar_2": "qgn_graf_bar_wait_2",
+    "qgn_graf_wait_bar_3": "qgn_graf_bar_wait_3", "qgn_graf_wait_bar_4": "qgn_graf_bar_wait_4",
+    "qgn_graf_wait_bar_5": "qgn_graf_bar_wait_5", "qgn_graf_wait_bar_6": "qgn_graf_bar_wait_6",
+    "qgn_graf_wait_bar_7": "qgn_graf_bar_wait_7", "qgn_graf_status_small_wait_01": "qgn_graf_bar_wait_1",
+    "qgn_graf_status_small_wait_02": "qgn_graf_bar_wait_2", "qgn_graf_status_small_wait_03": "qgn_graf_bar_wait_3",
+    "qgn_graf_status_small_wait_04": "qgn_graf_bar_wait_4", "qgn_graf_status_small_wait_05": "qgn_graf_bar_wait_5",
+    "qgn_graf_status_small_wait_06": "qgn_graf_bar_wait_6", "qgn_graf_status_small_wait_07": "qgn_graf_bar_wait_7",
+    "qgn_graf_progress_bar": "qgn_graf_bar_progress", "qgn_graf_status_small_prog": "qgn_graf_bar_progress",
+    "qgn_graf_vorec_progress_bar": "qgn_graf_bar_progress", "qgn_graf_nslider_mup_end_bottom": "qgn_graf_nslider_vertical_bottom",
+    "qgn_graf_nslider_mup_end_top": "qgn_graf_nslider_vertical_top",
+    "qgn_graf_nslider_mup_marker": "qgn_graf_nslider_vertical_marker",
+    "qgn_graf_nslider_mup_middle": "qgn_graf_nslider_vertical_middle",
+    "qgn_graf_nslider_imed_end_left": "qgn_graf_nslider_end_left", "qgn_graf_nslider_imed_end_right": "qgn_graf_nslider_end_right",
+    "qgn_graf_nslider_imed_marker": "qgn_graf_nslider_marker", "qgn_graf_nslider_imed_middle": "qgn_graf_nslider_middle",
+    # sound, calls, messages, folders
+    "qgn_indi_speaker_active": "qgn_indi_speaker", "qgn_indi_speaker_passive": "qgn_indi_speaker",
+    "qgn_graf_call_first_one_active_emergency": "qgn_graf_call_first_one_active",
+    "qgn_indi_call_voip_callsta_disconn": "qgn_indi_call_disconn", "qgn_indi_call_waiting_disconn": "qgn_indi_call_disconn",
+    "qgn_indi_call_waiting_disconn_cyph_off": "qgn_indi_call_disconn", "qgn_indi_radio_playing": "qgn_indi_mup4_play",
+    "qgn_indi_media_fullscreen_play": "qgn_indi_mup4_play", "qgn_graf_mms_audio_play": "qgn_indi_mup4_play",
+    "qgn_prop_mce_mms_title": "qgn_prop_mce_sms_title", "qgn_prop_mce_email_title": "qgn_prop_mce_sms_title",
+    "qgn_prop_mce_mail_unfet_unread": "qgn_prop_mce_sms_title", "qgn_prop_mce_smart_unread": "qgn_prop_mce_sms_title",
+    "qgn_prop_mce_ir_unread": "qgn_prop_mce_sms_title", "qgn_prop_mce_mail_unfet_read": "qgn_prop_mce_sms_read",
+    "qgn_prop_mce_smart_read": "qgn_prop_mce_sms_read", "qgn_prop_mce_ir_read": "qgn_prop_mce_sms_read",
+    "qgn_prop_mce_unknown_read": "qgn_prop_mce_sms_read", "qgn_prop_folder_small_new": "qgn_prop_folder_small",
+    "qgn_prop_folder_temp": "qgn_prop_folder_small", "qgn_prop_folder_apps_medium": "qgn_prop_folder_small",
+    "qgn_prop_folder_current": "qgn_prop_folder_small", "qgn_prop_folder_sub_subs": "qgn_prop_folder_small",
+    "qgn_prop_folder_sub_subs_new": "qgn_prop_folder_small", "qgn_prop_folder_sub_unsubs_new": "qgn_prop_folder_small",
+    "qgn_prop_folder_subs": "qgn_prop_folder_small", "qgn_prop_folder_subs_new": "qgn_prop_folder_small",
+    "qgn_prop_folder_unsubs_new": "qgn_prop_folder_small", "qgn_prop_hl_folder": "qgn_prop_folder_small",
+    "qgn_prop_hl_folder_open": "qgn_prop_folder_small", "qgn_graf_mms_audio_inserted": "qgn_prop_file_audio",
+    "qgn_graf_mms_image_corrupted": "qgn_prop_image_corrupted", "qgn_graf_mms_video_corrupted": "qgn_prop_video_corrupted",
+    "qgn_graf_mms_object_corrupt": "qgn_prop_image_corrupted", "qgn_graf_mms_audio_corrupted": "qgn_graf_mup_lst_corrupttrack",
+    "qgn_note_keyguard_locked_anim_1": "qgn_note_keyguard", "qgn_note_keyguard_locked_anim_2": "qgn_note_keyguard",
+    "qgn_note_keyguard_locked_anim_3": "qgn_note_keyguard", "qgn_note_keyguard_locked_anim_4": "qgn_note_keyguard",
+    "qgn_note_keyguard_tounlock_anim_1": "qgn_note_keyguard_2", "qgn_note_keyguard_tounlock_anim_2": "qgn_note_keyguard_2",
+    "qgn_note_keyguard_tounlock_anim_3": "qgn_note_keyguard_2", "qgn_note_keyguard_tounlock_anim_4": "qgn_note_keyguard_2",
+    "qgn_note_keyguard_unlocked_anim_1": "qgn_note_keyguard_2", "qgn_note_keyguard_unlocked_anim_2": "qgn_note_keyguard_2",
+    "qgn_note_keyguard_unlocked_anim_3": "qgn_note_keyguard_2", "qgn_note_keyguard_unlocked_anim_4": "qgn_note_keyguard_2",
 }
 ART_ALIASES.update(RELEASE_ALIASES)
 
@@ -372,6 +436,94 @@ LINE_ALIASES = {
     "qgn_prop_lm_area": "map-pin",
     # search
     "qgn_prop_search_contacts": "address-book", "qgn_prop_search_file_names": "folder", "qgn_prop_search_indevice_title": "search",
+    # the tools of the photo editor
+    "qgn_indi_imed_bright": "brightness", "qgn_indi_imed_contrast": "contrast", "qgn_indi_imed_sharpness": "focus-2",
+    "qgn_indi_imed_crop": "crop", "qgn_indi_imed_frame": "frame", "qgn_indi_imed_negative": "color-filter",
+    "qgn_indi_imed_bw": "circle-half", "qgn_indi_imed_sepia": "color-swatch", "qgn_indi_imed_posterize": "brush",
+    "qgn_indi_imed_talkbb": "message-circle", "qgn_indi_imed_clipart": "sticker", "qgn_indi_imed_text": "typography",
+    "qgn_indi_imed_eye": "eye", "qgn_indi_imed_rotate_left": "rotate", "qgn_indi_imed_rotate_right": "rotate-clockwise",
+    "qgn_indi_imed_downple_super": "resize", "qgn_indi_imed_resize_super": "resize", "qgn_indi_imed_move_super": "arrows-move",
+    # speed dial
+    "qgn_graf_quick_one": "number-1", "qgn_graf_deva_quick_one": "number-1", "qgn_indi_qdial_one_add": "number-1",
+    "qgn_graf_quick_two": "number-2", "qgn_graf_deva_quick_two": "number-2", "qgn_indi_qdial_two_add": "number-2",
+    "qgn_graf_quick_three": "number-3", "qgn_graf_deva_quick_three": "number-3", "qgn_indi_qdial_three_add": "number-3",
+    "qgn_graf_quick_four": "number-4", "qgn_graf_deva_quick_four": "number-4", "qgn_indi_qdial_four_add": "number-4",
+    "qgn_graf_quick_five": "number-5", "qgn_graf_deva_quick_five": "number-5", "qgn_indi_qdial_five_add": "number-5",
+    "qgn_graf_quick_six": "number-6", "qgn_graf_deva_quick_six": "number-6", "qgn_indi_qdial_six_add": "number-6",
+    "qgn_graf_quick_seven": "number-7", "qgn_graf_deva_quick_seven": "number-7", "qgn_indi_qdial_seven_add": "number-7",
+    "qgn_graf_quick_eight": "number-8", "qgn_graf_deva_quick_eight": "number-8", "qgn_indi_qdial_eight_add": "number-8",
+    "qgn_graf_quick_nine": "number-9", "qgn_graf_deva_quick_nine": "number-9", "qgn_indi_qdial_nine_add": "number-9",
+    "qgn_indi_qdial_add": "dialpad",
+    # calls
+    "qgn_indi_call_muted": "microphone-off", "qgn_indi_call_muted_callsta": "microphone-off", "qgn_indi_call_video_1": "video",
+    "qgn_indi_call_video_2": "video", "qgn_indi_call_video_callsta": "video", "qgn_indi_call_video_callsta_1": "video",
+    "qgn_indi_call_video_callsta_2": "video", "qgn_indi_button_video_share": "video", "qgn_indi_call_video_disconn": "video-off",
+    "qgn_indi_call_video_callsta_disconn": "video-off", "qgn_indi_call_diverted": "phone-outgoing",
+    "qgn_indi_call_cyphering_off": "lock-open", "qgn_indi_call_fax": "printer", "qgn_indi_call_line2": "number-2",
+    "qgn_indi_call_data": "arrows-up-down", "qgn_indi_call_data_hscsd": "arrows-up-down", "qgn_indi_button_silence": "volume-off",
+    "qgn_indi_dialer_internet": "world", "qgn_indi_dialer_voicemail": "mat_voicemail", "qgn_indi_missed_call_one": "phone-x",
+    "qgn_indi_missed_call_two": "phone-x", "qgn_indi_missed_mess_one": "mail", "qgn_indi_missed_mess_two": "mail",
+    "qgn_indi_als_line2_add": "number-2", "qgn_indi_poc_add": "microphone", "qgn_indi_earpiece": "ear",
+    "qgn_indi_earpiece_active": "ear", "qgn_indi_earpiece_passive": "ear", "qgn_indi_earpiece_muted": "ear-off",
+    "qgn_indi_mic": "microphone",
+    # Music, the radio, Photos, Videos
+    "qgn_indi_mup_repeat_one": "repeat-once", "qgn_graf_mup_npv_icon_repeatone": "repeat-once",
+    "qgn_graf_mup_adtl_reorder_up": "arrow-up", "qgn_graf_mup_adtl_reorder_down": "arrow-down",
+    "qgn_graf_mup_adtl_reorder_updown": "arrows-move-vertical", "qgn_graf_mup_adtl_chmrk_fr01": "check",
+    "qgn_graf_mup_adtl_chmrk_fr02": "check", "qgn_graf_mup_adtl_chmrk_fr03": "check", "qgn_graf_mup_adtl_chmrk_fr04": "check",
+    "qgn_indi_cam4_tb_mark": "check", "qgn_note_radio_jackmini": "headphones", "qgn_indi_media_thumbnail": "photo",
+    "qgn_indi_ai_nt_music": "music", "qgn_indi_cam4_tb_upload": "upload", "qgn_indi_cam4_geotag_on": "map-pin",
+    "qgn_indi_tb_new_album": "folder-plus", "qgn_indi_mg_tvscreen": "device-tv", "qgn_indi_gallery_edit_add": "pencil",
+    "qgn_prop_photo_all_large": "photo", "qgn_prop_photo_album_large": "album", "qgn_prop_photo_calendar_large": "calendar",
+    "qgn_prop_photo_tag_large": "tag", "qgn_prop_download_images": "download", "qgn_indi_vdc_rec_tv_add": "device-tv",
+    "qgn_indi_vdc_video_new_add": "star",
+    # Calendar
+    "qgn_prop_cale_accepted": "circle-check", "qgn_prop_cale_rejected": "circle-x", "qgn_prop_cale_tentative": "help",
+    "qgn_prop_cale_notanswered": "mail", "qgn_prop_cale_organizer": "user-star", "qgn_prop_cale_attendance": "users",
+    "qgn_prop_cale_info": "info-circle", "qgn_stat_sync": "refresh", "qgn_indi_dst_add": "sun",
+    # access points and connections
+    "qgn_prop_set_conn_dest_default": "world", "qgn_prop_set_conn_dest_intranet": "building",
+    "qgn_prop_set_conn_dest_operator": "antenna", "qgn_prop_set_conn_dest_add": "circle-plus",
+    "qgn_prop_set_conn_dest_icon1": "star", "qgn_prop_set_conn_dest_icon2": "heart", "qgn_prop_set_conn_dest_icon3": "briefcase",
+    "qgn_prop_set_conn_dest_icon4": "home", "qgn_prop_set_conn_dest_icon5": "flag", "qgn_prop_set_conn_dest_icon6": "bookmark",
+    "qgn_prop_set_conn_wlan_easy": "wifi", "qgn_prop_wlan_easy": "wifi", "qgn_prop_snote_wlan_adhoc": "wifi",
+    "qgn_prop_snote_wlan_infra": "wifi", "qgn_indi_wlan_sniffer_plugin_on": "wifi", "qgn_indi_wlan_sniffer_plugin_off": "wifi-off",
+    "qgn_indi_wlan_sniffer_plugin_on_0": "wifi-0", "qgn_indi_wlan_sniffer_plugin_on_1": "wifi-1",
+    "qgn_indi_default_conn_add": "star", "qgn_prop_wml_csd": "phone", "qgn_prop_wml_hscsd": "phone", "qgn_note_csd": "phone",
+    "qgn_prop_network_2g": "signal-2g", "qgn_prop_network_3g": "signal-3g", "qgn_prop_cmon_gprs_suspended": "arrows-up-down",
+    "qgn_indi_connection_always_add": "plug-connected", "qgn_indi_connection_on_add": "plug-connected",
+    "qgn_indi_connection_on_roam_add": "plug-connected", "qgn_indi_connection_inactive_add": "plug",
+    # memory, rights, locks, battery
+    "qgn_indi_fmgr_ms_add": "device-sd-card", "qgn_indi_am_inst_mmc_add": "device-sd-card",
+    "qgn_indi_browser_mmc_add": "device-sd-card", "qgn_indi_memc_mass_add": "device-sd-card",
+    "qgn_indi_mmc_marked_add": "device-sd-card", "qgn_indi_xhtml_mmc": "device-sd-card", "qgn_prop_mmc_non": "device-sd-card",
+    "qgn_prop_memc_ms_tab": "device-sd-card", "qgn_prop_mmc_locked": "lock", "qgn_graf_phone_locked": "lock",
+    "qgn_indi_org_icon_locked": "lock", "qgn_indi_am_inst_no_add": "x", "qgn_indi_drm_rights_add": "key",
+    "qgn_indi_drm_rights_exp_add": "key-off", "qgn_indi_midp_untrusted": "shield-off",
+    "qgn_prop_battery_ps_activate": "battery-eco", "qgn_prop_battery_ps_deactivate": "battery-eco", "qgn_prop_usb": "usb",
+    "qgn_note_bt_popup": "bluetooth", "qgn_note_bt_popup_2": "bluetooth", "qgn_note_bt_popup_3": "bluetooth",
+    "qgn_graf_screencalib": "crosshair", "qgn_graf_screencalib_1": "crosshair", "qgn_graf_screencalib_2": "crosshair",
+    "qgn_graf_screencalib_3": "crosshair", "qgn_graf_screencalib_4": "crosshair", "qgn_graf_screencalib_5": "crosshair",
+    # Messaging: the group headings of a sorted list (as they are, closed, open, with unread messages), marks
+    "qgn_prop_mce_sub_sender": "user", "qgn_prop_mce_sub_sender_collapsed": "user", "qgn_prop_mce_sub_sender_expanded": "user",
+    "qgn_prop_mce_sub_sender_unread": "user", "qgn_prop_mce_sub_subject": "abc", "qgn_prop_mce_sub_subject_collapsed": "abc",
+    "qgn_prop_mce_sub_subject_expanded": "abc", "qgn_prop_mce_sub_subject_unread": "abc", "qgn_prop_mce_sub_time": "clock",
+    "qgn_prop_mce_sub_time_collapsed": "clock", "qgn_prop_mce_sub_time_expanded": "clock", "qgn_prop_mce_sub_time_unread": "clock",
+    "qgn_prop_mce_sub_size": "database", "qgn_prop_mce_sub_size_collapsed": "database",
+    "qgn_prop_mce_sub_size_expanded": "database", "qgn_prop_mce_sub_type": "category",
+    "qgn_prop_mce_sub_type_collapsed": "category", "qgn_prop_mce_sub_type_expanded": "category",
+    "qgn_prop_mce_mail_fet_rea_del": "trash", "qgn_prop_mce_sms_info": "info-circle", "qgn_prop_mce_mms_info": "info-circle",
+    "qgn_prop_mce_template": "file-text",
+    # files, contacts, lists
+    "qgn_prop_fmgr_file_apps": "apps", "qgn_prop_fmgr_file_game": "device-gamepad-2", "qgn_prop_fmgr_file_compo": "music",
+    "qgn_prop_fmgr_file_gms": "photo", "qgn_prop_fmgr_dyc_logos": "photo", "qgn_prop_file_swf": "movie", "qgn_prop_hl_file": "file",
+    "qgn_prop_cp_opti_joystick": "device-gamepad", "qgn_prop_nrtyp_sim_contact": "device-sim", "qgn_prop_nrtyp_sdn": "device-sim",
+    "qgn_prop_nrtyp_pager": "device-mobile-message", "qgn_prop_nrtyp_poc": "microphone", "qgn_prop_nrtyp_swis": "video",
+    "qgn_prop_nrtyp_voip_div": "world", "qgn_prop_cmail_contacts_group": "users",
+    "qgn_prop_cmail_action_conf_service": "phone-calling", "qgn_prop_cmail_action_postcard": "mail",
+    "qgn_indi_cmail_action_arrow_right": "chevron-right", "qgn_prop_blid_waypoint": "map-pin", "qgn_indi_find_glass_pinb": "search",
+    "qgn_indi_adapt_search_backspace": "backspace", "qgn_indi_col_super": "chevron-right", "qgn_indi_hl_col_super": "chevron-right",
+    "qgn_indi_exp_super": "chevron-down", "qgn_indi_hl_exp_super": "chevron-down",
 }
 ART_ALIASES.update(LINE_ALIASES)
 
@@ -403,6 +555,10 @@ def _tabler_style(dst: str, stem: str) -> None:
         svg = svgnorm.normalize(svg, (-STAT_CROP * 40 * k, (960 - STAT_CROP * 40) * k), k)
         svg = re.sub(r"<svg[^>]*>", '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
                      % ((STAT_BOX,) * 4), svg, count=1)
+    elif "currentColor" in svg and stem.startswith("qgn_indi_signal_") and ART_ALIASES.get(stem, "").startswith("signal-"):
+        # the letters G / E / 3G / H cover the middle of the 24 grid only: the 14 units around them fill the small place beside the bars
+        svg = svgnorm.normalize(svg.replace("currentColor", "#000000"), (-5.0, -5.0))
+        svg = re.sub(r'width="24"\s+height="24"\s+viewBox="0 0 24 24"', 'width="14" height="14" viewBox="0 0 14 14"', svg, count=1)
     elif "currentColor" in svg:
         svg = svg.replace("currentColor", LINE_COLOUR if stem in LINE_ALIASES else "#000000")
         # the NVG encoder drops a path with an arc: Tabler's rounded corners are all arcs
