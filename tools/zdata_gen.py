@@ -114,6 +114,8 @@ GENERATED = [
     # the organizer's alarm tones as WAV data under their release names: the image has no AAC decoder (core os/data/sounds)
     ("data/sounds/digital/clock.aac", "data/sounds/clock.wav"),
     ("data/sounds/digital/alarm.aac", "data/sounds/alarm.wav"),
+    # the ringing and alert tones the profiles name (core os/config/cenrep/101F8798.txt)
+    *(("data/sounds/digital/%s.wav" % n.capitalize(), "data/sounds/%s.wav" % n) for n in ("marimba", "bell", "message", "email", "chat", "beep")),
 ]
 # never from here: SIS stubs (no software installer on the board)
 SKIP = ("system/install/",)

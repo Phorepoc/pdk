@@ -26,6 +26,8 @@ D1 mp3audioplaycontrollerplugin mp3audioplaycontrollerswdecoder.cpp
 D1 mpxcommonui mpxcommonuihelper.cpp
 D1 mpxmainview mpxmainviewimp.cpp
 D1 mpxwaitnotedialog mpxwaitnotedialog.cpp
+D21 profilesgstonesplugin cprofilenavipanecontainer.cpp
+D21 profilesgstonesplugin cprofilesgstonespluginsettingshandlerdrmempty.cpp
 D1 shwslideshowviewplugin shwslideshowviewplugin.cpp
 D1 vcxmyvideoscollectionplugin vcxmyvideoscollectionpluginproxy.cpp
 D1 voicerecorderutils vrutils.cpp

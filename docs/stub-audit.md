@@ -126,6 +126,7 @@ replacement, or an `#include` of the release's file):
 | D16, D18 | Phorepoc's implementation of what the release stubs (frame table, HWRM plug-ins, start-up adaptation); rasteriser tuning | 7 |
 | D19 | the release's generated sources (charconv plug-ins: cnvtool over the release's data) | 43 |
 | D20 | a factory file that also creates a plain view where the release's ALFRED view cannot run (the picture view of Photos) | 1 |
+| D21 | a stale line of the release's mmp: the file moved to a library that exports it, or both variants of the same functions are listed (the Tones settings page) | 2 |
 | D10 - D15 | the work list: ALF/graphics null clients (4), C32 null on ARM (12 files), the SAT menu handler (1), the licensee TSY mock (1), the power-save and SVG-T parts never released (2), the emergency-call stem (1) | 21 |
 
 The list per component is in `stub-audit-replaced-sources.md`.
