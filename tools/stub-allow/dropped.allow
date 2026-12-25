@@ -35,7 +35,6 @@ D1 alfopenwfrs displayrenderstagefactory.cpp
 D1 alfopenwfrs elementwrapper.cpp
 D1 alfopenwfrs openwfcwrapper.cpp
 D1 alfopenwfrs screencaptureutil.cpp
-D1 alfrenderstage alfrenderstage.cpp
 D1 alfrenderstage alfrssendbuffer.cpp
 D1 apparc apacmdln.cpp
 D1 arimp3decmmfcodec arimp3decmmfcodec.cpp
