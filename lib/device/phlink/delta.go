@@ -34,10 +34,15 @@ const (
 )
 
 var (
-	reYErr   = regexp.MustCompile(`phlink: (Y busy|rx 'Y')`)
-	rePatch  = regexp.MustCompile(`phlink: PATCH (OK|FAILED) off=([0-9a-fA-F]+)`)
-	reCommit = regexp.MustCompile(`phlink: COMMIT (OK|FAILED) len=([0-9a-fA-F]+) hash=([0-9a-fA-F]+)`)
+	reYErr = regexp.MustCompile(`phlink: (Y busy|rx 'Y')`)
+	// without the "phlink: " prefix: another CPU's character can land in it ("pshlink: PATCH OK", boot 6037), and
+	// the rest of the line says enough
+	rePatch  = regexp.MustCompile(`PATCH (OK|FAILED) off=([0-9a-fA-F]+)`)
+	reCommit = regexp.MustCompile(`COMMIT (OK|FAILED) len=([0-9a-fA-F]+) hash=([0-9a-fA-F]+)`)
 )
+
+// patchWait bounds the wait for one run's answer (a variable for the tests).
+var patchWait = 60 * time.Second
 
 // BlockHash mirrors the device's BlockHash: FNV-1a over the little-endian 32-bit words of b (len(b) % 4 == 0).
 func BlockHash(b []byte) uint32 {
@@ -228,9 +233,13 @@ func (d *Driver) pushDelta(ctx context.Context, l device.Link, data []byte, rebo
 				res.Sent += min(p+16384, end) - p
 				l.Progress("send", int64(res.Sent), int64(total))
 			}
-			c, cancel := context.WithTimeout(ctx, 60*time.Second)
+			c, cancel := context.WithTimeout(ctx, patchWait)
 			pr, err := l.WaitLine(c, m, rePatch)
 			cancel()
+			if err != nil && ctx.Err() == nil && c.Err() != nil && try < 3 {
+				res.Retries++ // the answer was lost: the same bytes again do no harm, and 'Z' checks the whole slot
+				continue
+			}
 			if err != nil {
 				return res, fmt.Errorf("no PATCH verdict for offset %#x: %w", off, err)
 			}

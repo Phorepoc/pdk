@@ -22,6 +22,7 @@ type fakePhone struct {
 	lines  []string
 	frames chan device.Frame
 	failAt map[uint32]int
+	garble func(string) string // changes an answer line on its way
 	xOff   uint32
 	xLeft  uint32
 	xBuf   []byte
@@ -34,7 +35,13 @@ func newFakePhone(slot []byte, failAt map[uint32]int) *fakePhone {
 	return f
 }
 
-func (f *fakePhone) line(s string) { f.lines = append(f.lines, s); f.cond.Broadcast() }
+func (f *fakePhone) line(s string) {
+	if f.garble != nil {
+		s = f.garble(s)
+	}
+	f.lines = append(f.lines, s)
+	f.cond.Broadcast()
+}
 
 func (f *fakePhone) Write(ctx context.Context, b []byte) error {
 	f.mu.Lock()
@@ -152,5 +159,46 @@ func TestPushDeltaGivesUpAfterThreeTries(t *testing.T) {
 	}
 	if f.xCount != 3 {
 		t.Fatalf("X commands %d; want 3", f.xCount)
+	}
+}
+
+// Another CPU's character inside the prefix does not hide the answer (boot 6037: "pshlink: PATCH OK").
+func TestPushDeltaReadsAnAnswerWithAGarbledPrefix(t *testing.T) {
+	old, img := deltaImages()
+	f := newFakePhone(old, nil)
+	f.garble = func(s string) string { return "ps" + s[1:] }
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	r, err := (&Driver{}).pushDelta(ctx, f, img, false)
+	if err != nil {
+		t.Fatalf("pushDelta: %v", err)
+	}
+	if res := r.(DeltaResult); res.Retries != 0 {
+		t.Fatalf("retries %d; want 0", res.Retries)
+	}
+}
+
+// A run whose answer is lost is sent again; the push completes.
+func TestPushDeltaRepeatsARunWithoutAnAnswer(t *testing.T) {
+	defer func(d time.Duration) { patchWait = d }(patchWait)
+	patchWait = 50 * time.Millisecond
+	old, img := deltaImages()
+	f := newFakePhone(old, nil)
+	lost := false
+	f.garble = func(s string) string {
+		if !lost {
+			lost = true
+			return "phlink: PA[user]TCH OK"
+		}
+		return s
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	r, err := (&Driver{}).pushDelta(ctx, f, img, false)
+	if err != nil {
+		t.Fatalf("pushDelta: %v", err)
+	}
+	if res := r.(DeltaResult); res.Retries != 1 || string(f.slot) != string(img) {
+		t.Fatalf("retries %d; want 1 and the image in the slot", res.Retries)
 	}
 }
