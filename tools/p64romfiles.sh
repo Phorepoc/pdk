@@ -31,7 +31,7 @@ T="$(cd "$(dirname "$0")" && pwd)"
 : "${P64_RELEASE:?}" "${P64_IMAGES:?}" "${P64_ARCH:?}" "${P64_BOARD:?}"
 W="${P64_WORK:-$(dirname "$OUT")/p64work}"
 rm -rf "$W"; mkdir -p "$W/data"; rm -f "$OUT"
-python3 -I "$T/romls.py" "$P64_RELEASE" --extract "$W/data" --match '.*' > "$W/release.lst"
+python3 -I "$T/romls.py" "$P64_RELEASE" --extract "$W/data" --match '.*' --names "$W/names.args" > "$W/release.lst"
 [ -s "$W/release.lst" ] || { echo "p64romfiles: no ROM found in $P64_RELEASE" >&2; exit 1; }
 # the device identity says this image's architecture, core and release, not the 32-bit release's (Catalogue reads it)
 python3 -I "$T/p64device.py" "$W/data" "$P64_ARCH"
@@ -49,7 +49,7 @@ for a in "${AD[@]}"; do
   [ "$dup" = 1 ] || CO+=("$a")
 done
 bash "$T/p64record.sh" "$W/build.txt" "$P64_BOARD" "${CO[@]}"
-python3 "$T/p64args.py" "$W/release.lst" "$W/data" "$W/rom.args" --record "$W/build.txt" --devices "$W/devices.txt" \
+python3 "$T/p64args.py" "$W/release.lst" "$W/data" "$W/rom.args" --case "$W/names.args" --record "$W/build.txt" --devices "$W/devices.txt" \
   $([ "${P64_NGA:-0}" = 1 ] && echo --nga) ${P64_PLUGINS:+--plugins "$P64_PLUGINS"}
 # the release's built-in devices, by the ids make_phorepoc_rom.sh gives them (the kernel's board hook supplies each
 # factory; surfacemanagerdriver.ldd only in an NGA ROM)
@@ -57,7 +57,8 @@ DEV=()
 while read -r d; do
   [ -n "$d" ] || continue
   if grep -qixF "${d##*\\}" "$T/p64omit/$P64_ARCH.omit"; then echo "p64romfiles: built-in device $d left out (omit list)"; continue; fi
-  case "${d##*\\}" in
+  leaf=${d##*\\}
+  case "${leaf,,}" in
     enet.ldd) id=ldd:1 ;; ethernet.pdd) id=pdd:2 ;; esoundsc.ldd) id=ldd:3 ;; soundsc.pdd) id=pdd:4 ;;
     ecamerasc.ldd) id=ldd:5 ;; camerasc.pdd) id=pdd:6 ;; sgdevice.ldd) id=ldd:7 ;; pipelib.ldd) id=ldd:8 ;;
     surfacemanagerdriver.ldd) id=ldd:9 ;;

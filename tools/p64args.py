@@ -17,7 +17,7 @@ release's bytes; images are named by the 64-bit image p64rom.py takes for them (
     ECOM registrations of the ALF server's plug-ins (alf*.rsc, tfxsrvplugin.rsc: there is no ALF server).
 The release's 124-byte sys/bin .ldd/.pdd entries are its built-in devices: left out, listed in --devices (the kernel
 links those). --record replaces the release's resource/versions/build.txt with this build's (p64record.sh). Path case
-comes from --case (the 32-bit recipe's args) where it names the path, else the listing's lower case.
+comes from --case (romls.py --names, or the 32-bit recipe's args) where it names the path, else the listing's lower case.
 """
 import argparse
 import os

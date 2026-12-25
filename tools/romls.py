@@ -5,10 +5,11 @@
 update .img, a raw core image).  Finds the TRomHeader by scanning 4 KiB-aligned offsets for a consistent
 iRomBase(@140)/iRomRootDirectoryList(@148) pair, then walks the TRomDir tree (format: pdk/tools/rombuild.py _dir_block).
 
-    python3 -I tools/romls.py <blob> [--extract DIR --match REGEX]
+    python3 -I tools/romls.py <blob> [--extract DIR --match REGEX] [--names FILE]
 
-Prints `<path>\t<size>` per file (paths lower-cased, '/' separated).  Library use: `roms(blob)` -> list of dicts
-{path, size, off} where `off` is the file's byte offset inside the blob (for reading .rsc/_reg.rsc/CenRep payloads).
+Prints `<path>\t<size>` per file (paths lower-cased, '/' separated).  --names writes the paths as the ROM spells them, in
+the form p64args.py --case reads.  Library use: `roms(blob)` -> list of dicts {path, name (the ROM's spelling), size, off}
+where `off` is the file's byte offset inside the blob (for reading .rsc/_reg.rsc/CenRep payloads).
 """
 import re
 import struct
@@ -32,7 +33,7 @@ def _walk(d, base, rom_off, addr, prefix, out, depth=0):
         if att & 0x10:
             _walk(d, base, rom_off, lin, path + "/", out, depth + 1)
         else:
-            out.append({"path": path.lower(), "size": fsz, "off": rom_off + (lin - base)})
+            out.append({"path": path.lower(), "name": path, "size": fsz, "off": rom_off + (lin - base)})
 
 
 def roms(blob):
@@ -79,6 +80,10 @@ def main():
                 p = os.path.join(dst, f["path"])
                 os.makedirs(os.path.dirname(p), exist_ok=True)
                 open(p, "wb").write(d[f["off"]:f["off"] + f["size"]])
+    if "--names" in a:
+        with open(a[a.index("--names") + 1], "w", encoding="utf-8", newline="\n") as o:
+            for f in files:
+                o.write("--data\n%s=\n" % f["name"].replace("/", "\\"))
     for f in files:
         print("%s\t%d" % (f["path"], f["size"]))
 
