@@ -21,6 +21,7 @@ D1 glxtagsbrowserviewplugin glxtagsbrowserviewplugin.cpp
 D1 glxtagsbrowserviewplugin glxtagsbrowserviewpluginproxy.cpp
 D1 glxuiutilities glxuiutility.cpp
 D1 harvestervideoplugin harvestervideoplugin.cpp
+D1 mediafilelist mediafiledialogstate.cpp
 D1 mmcmonitorplugin mmcmonitorplugin.cpp
 D1 mp3audioplaycontrollerplugin mp3audioplaycontrollerswdecoder.cpp
 D1 mpxcommonui mpxcommonuihelper.cpp
