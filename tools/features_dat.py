@@ -80,6 +80,9 @@ def main(out: str) -> None:
     # handler popped "Messages: Feature is not supported" right after the main view drew. core now ships the real IAD client (its
     # checks complete with an error when the IAD app is missing), but off still = no IAD check at all.
     entries[30] = 0
+    # KFeatureIdSeamlessLinks (1074): links into the device maker's download pages ("Download themes" in the Themes list and the
+    # like). There is no such service, and the library that would open them is not in the images: the entries did nothing.
+    entries[1074] = 0
     blob = struct.pack("<IHHII", 0x74616566, 1, 0, len(entries), len(DSR))
     for uid in sorted(entries):
         blob += struct.pack("<III", uid, entries[uid], 0)

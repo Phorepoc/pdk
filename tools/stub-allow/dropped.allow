@@ -14,6 +14,7 @@ D1 alfappservercore alfstreamerbridge.cpp
 D1 alfappservercore alfstreamerserver.cpp
 D1 amraudioplaycontrollerplugin amraudioplaycontrollerswdecoder.cpp
 D1 amraudiorecordcontrollerplugin amraudiorecordcontrollerswencoder.cpp
+D1 appmngr2 appmngr2scanner.cpp
 D1 fontutils aknfontspecification.cpp
 D1 glxfetcher glxfetcherdialog.cpp
 D20 glxfullscreenview glxfullscreenview.cpp
@@ -235,6 +236,7 @@ D1 webcoreplatform httpconnutils.cpp
 D1 webcoreplatform staticobjectscontainer.cpp
 D1 webkitutils historycontroller.cpp
 D1 webkitutils historyview.cpp
+D1 widgetpreinstaller widgetpreinstaller.cpp
 D1 wfcinterop contentupdateproxy.cpp
 D1 wfcinterop streammap.cpp
 D1 wfcinterop surfacestream.cpp
