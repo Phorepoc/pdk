@@ -24,6 +24,7 @@ D1 glxtagsbrowserviewplugin glxtagsbrowserviewplugin.cpp
 D1 glxtagsbrowserviewplugin glxtagsbrowserviewpluginproxy.cpp
 D1 glxuiutilities glxuiutility.cpp
 D1 harvestervideoplugin harvestervideoplugin.cpp
+D1 imapsession cimapauthhelpers.cpp
 D1 imum smtpmtmui.cpp
 D1 imumutils imsfoldersubscription.cpp
 D1 imumutils imssettingsdialog.cpp
@@ -227,6 +228,7 @@ D1 sflibopenvgrefimpl_alf rirasterizer.cpp
 D1 sisregistryclient securityinfo.cpp
 D1 smcm smsclnt.cpp
 D1 smcm smuthdr.cpp
+D1 smts smtpauthhelpers.cpp
 D1 smilmediarenderer smilplayermediafactory.cpp
 D14 smilmediarenderer smilsvgrenderer.cpp
 D1 spdctrl speeddialprivate.cpp
