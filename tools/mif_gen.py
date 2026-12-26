@@ -573,9 +573,27 @@ def _tabler_style(dst: str, stem: str) -> None:
         fh.write(svg)
 
 
+def _drop_undeclared(dst: str) -> None:
+    """An editor's private tags and attributes (sodipodi:namedview) without the xmlns that declares their prefix are no
+    well-formed XML, and the encoder refuses the whole drawing (podcatcher's add_feed.svg). They draw nothing: dropped."""
+    with open(dst, encoding="utf-8", errors="surrogateescape") as fh:
+        svg = fh.read()
+    clean = svg
+    for prefix in sorted(set(re.findall(r"</?([A-Za-z_][\w.-]*):", svg))):
+        if re.search(r"\bxmlns:%s\s*=" % re.escape(prefix), svg):
+            continue
+        tag = re.escape(prefix) + r":[\w.-]+"
+        clean = re.sub(r"</?%s(?:\s[^<>]*)?>" % tag, "", clean)
+        clean = re.sub(r"\s%s\s*=\s*(?:\"[^\"]*\"|'[^']*')" % tag, "", clean)
+    if clean != svg:
+        with open(dst, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
+            fh.write(clean)
+
+
 def copy_art(src: str, dst: str, stem: str) -> bool:
     """Stage one artwork SVG; frame slices (qgn_fr_*) lose the template's guide strokes. -> stripped?"""
     shutil.copyfile(src, dst)
+    _drop_undeclared(dst)
     if not stem.startswith("qgn_fr_"):
         _tabler_style(dst, stem)
         return False
