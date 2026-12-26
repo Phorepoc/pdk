@@ -16,6 +16,7 @@ D1 amraudioplaycontrollerplugin amraudioplaycontrollerswdecoder.cpp
 D1 amraudiorecordcontrollerplugin amraudiorecordcontrollerswencoder.cpp
 D1 appmngr2 appmngr2scanner.cpp
 D1 domainsrv domainsrv.cpp
+D1 etherpkt carddll.cpp
 D1 fontutils aknfontspecification.cpp
 D1 glxfetcher glxfetcherdialog.cpp
 D20 glxfullscreenview glxfullscreenview.cpp
