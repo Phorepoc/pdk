@@ -343,5 +343,13 @@ D19 win874 g_win874.cpp
 D1 aknskinsrv aknssrvwallpaperscaling.cpp
 D1 aknskinsrv_sop64 aknssrvchunklookup.cpp
 D1 bitgdi_sop64 fontbmp.cpp
+D1 certmanuiplugin certmanuicertificatehelper.cpp
+D1 certmanuiplugin certmanuicontainertrust.cpp
+D1 certmanuiplugin certmanuiviewtrust.cpp
+D1 certsaver certparser.cpp
 D1 directgdi_sop64 directgdifont.cpp
+D1 fstokenserver ccertstoreconduit.cpp
+D1 fstokenserver cfscertappsserver.cpp
+D1 fstokenserver filecertstore.cpp
 D1 gdi_sop64 font.cpp
+D1 x509 x509cert.cpp
