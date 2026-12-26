@@ -59,7 +59,7 @@ def compile_rss(rss: str, rsc: str, rsg: str | None = None, incs=(), uids=(), la
         args.insert(2, "-{" + ",".join(f"0x{u:08x}" for u in uids[:2]) + "}")
     r = subprocess.run(args, capture_output=True, text=True, errors="replace")
     ok = r.returncode == 0 and os.path.isfile(rsc)
-    return ok, (r.stdout + r.stderr)[-1500:]
+    return ok, (r.stdout + r.stderr)[-1500:] if ok else r.stdout + r.stderr
 
 
 if __name__ == "__main__":

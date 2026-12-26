@@ -431,7 +431,9 @@ def build_resources(key: str, m, rom: str) -> int:
                 lines.append("resource\\plugins\\" + stem + ".rsc=" + _rel_build(out))
         else:
             bad += 1
-            print(f"  RSC FAIL {os.path.basename(b['rss'])}: " + " | ".join(log.strip().splitlines()[-3:])[:400])
+            said = log.strip().splitlines()                 # (rcomp's warnings about labels come last and in any number)
+            errors = [l for l in said if "error" in l.lower()] or said[-3:]
+            print(f"  RSC FAIL {os.path.basename(b['rss'])}: " + " | ".join(errors[:3])[:600])
     man = os.path.join(ROMFILES_DIR, rom + ".romfiles")
     os.makedirs(ROMFILES_DIR, exist_ok=True)
     with open(man, "w", newline="\n") as fh:
