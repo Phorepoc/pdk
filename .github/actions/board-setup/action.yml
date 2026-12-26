@@ -102,6 +102,11 @@ runs:
           git init -q "$r"
           git -C "$r" fetch -q --depth 1 "https://github.com/${{ github.repository_owner }}/$r.git" "$ref"
           git -C "$r" checkout -q FETCH_HEAD
+          # a repository whose program is in the image and is released as a package too: its releases, for the version the
+          # image registers the program with (tools/rom_stubs.py)
+          if grep -rqs "rom_stub=" "$r/registry"; then
+            git -C "$r" fetch -q --unshallow --tags "https://github.com/${{ github.repository_owner }}/$r.git" "$ref"
+          fi
           echo "$r $(git -C "$r" rev-parse HEAD)" >> built-from.txt
           # the caller's other board file (board-arm64.conf): phe reads the checkout's board.conf, so it takes its place
           if [ -z "${{ inputs.arch }}" ] && [ "${{ github.repository }}" = "${{ github.repository_owner }}/$r" ] && [ "$conf" != board.conf ]; then

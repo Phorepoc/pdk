@@ -12,13 +12,16 @@ names its package in the registry:
 
 When the image carries that component (its sys\\bin image is in the ROM arguments), this writes the stub the way the
 release's makesis -s stubs are: z:\\system\\install\\<key>_stub.sis, package UID = the component's UID3 (the SIS's own
-default), version 0.0.0 (every release is newer), install block = the listed files as z: paths and no data. SWI then
+default), version = the latest release the component's checkout contains (0.0.0 without one: every release is newer; that
+was the version of all images once, and a new image offered updates to what it already had), install block = the listed
+files as z: paths and no data. SWI then
 registers the package as in ROM, and an SA package of the same UID with the ROM-upgrade flag (make_sis.py --rom-upgrade)
 may eclipse exactly those files (installationplanner.cpp IsValidEclipsingUpgradeL, IsEclipsableL); uninstalling it
 brings the image's copy back.
 """
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +32,14 @@ import mmp as MMP  # noqa: E402
 import sis as SIS  # noqa: E402
 
 
+def release_version(path):
+    """(major, minor, build) of the latest release tag (vX.Y.Z) in the history of the checkout that holds `path`."""
+    r = subprocess.run(["git", "-c", "safe.directory=*", "-C", os.path.dirname(path), "describe", "--tags", "--abbrev=0",
+                        "--match", "v[0-9]*"], capture_output=True, text=True)
+    m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", r.stdout.strip())
+    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+
+
 def main() -> int:
     args_file, out = sys.argv[1], sys.argv[2]
     rom_args = open(args_file, errors="replace").read().lower()
@@ -37,7 +48,8 @@ def main() -> int:
         stub = comp.get("rom_stub")
         if not stub:
             continue
-        m = MMP.parse(os.path.join(MMP.BASE, comp.get("x32_mmp", comp["mmp"])))
+        mmp = os.path.realpath(os.path.join(MMP.BASE, comp.get("x32_mmp", comp["mmp"])))   # (the repository, not the view of links)
+        m = MMP.parse(mmp)
         rom = C.rom_name(key, m.targettype)
         if not re.search(r"^--(?:xip|data)\n\s*sys\\bin\\" + re.escape(rom.lower()) + "=", rom_args, re.M):
             continue
@@ -52,11 +64,12 @@ def main() -> int:
             return 1
         files = ["z:\\" + f.replace("/", "\\") for f in stub["files"]]
         path = os.path.join(out, key + "_stub.sis")
+        version = release_version(mmp)
         open(path, "wb").write(SIS.build_rom_stub(pkg_uid=uid, vendor=stub.get("vendor", "Phorepoc"), name=stub["name"],
-                                                  version=(0, 0, 0), files=files))
+                                                  version=version, files=files))
         print("--data")
         print(f"system\\install\\{key}_stub.sis={path}")
-        print(f"rom_stubs: {key} -> {path} (uid {uid:#x}, {len(files)} files)", file=sys.stderr)
+        print(f"rom_stubs: {key} -> {path} (uid {uid:#x}, version {'.'.join(map(str, version))}, {len(files)} files)", file=sys.stderr)
     return 0
 
 
