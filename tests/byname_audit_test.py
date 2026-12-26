@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Checks tools/byname_audit.py: a library that is only loaded by name and is in no ROM file fails, in 8-bit and 16-bit text; a
-# listed one passes; a line without a defined reason fails; images that cannot be found fail; tools/byname.allow itself is sound.
+# listed one passes; a line without a defined reason fails; images that cannot be found fail; tools/byname.allow itself is sound;
+# a text a layer bans (registry/not_in_images.txt) fails, and so does a line there without a reason.
 # Run: python3 pdk/tests/byname_audit_test.py
 import os
 import sys
@@ -26,6 +27,7 @@ def main() -> int:
 
         assert not BA.load_allow()[1], "tools/byname.allow: %s" % BA.load_allow()[1]
         BA.BUILD = build
+        BA.CORE, BA.ADAPTATION_REGISTRIES = build, [os.path.join(build, "layer", "registry")]
         BA.ALLOW = allow = os.path.join(build, "byname.allow")
         img = os.path.join(build, "x64img")
         write(os.path.join(img, "App.exe"), b"\0" * 7 + "z:\\sys\\bin\\Window{000a0000}.DLL".encode("utf-16-le") + b"\0\0")
@@ -55,6 +57,14 @@ def main() -> int:
         write(os.path.join(img, "euser.dll"), b"\0")
         rom("App.exe", "euser.dll", "Window.dll", "gone.dll")
         assert run() == 1, "images that cannot be found must fail"
+        rom("App.exe", "euser.dll", "Window.dll")
+        ban = os.path.join(BA.ADAPTATION_REGISTRIES[0], "not_in_images.txt")
+        write(ban, b"# a comment\nOLD-LIB-1 replaced by another\n")
+        assert run() == 0, "a banned text that is in no image must pass"
+        write(os.path.join(img, "window.dll"), b"\0the OLD-LIB-1 text\0")
+        assert run() == 1, "a banned text in an image must fail"
+        write(ban, b"NOREASON\n")
+        assert run() == 1, "a banned text without a reason must fail"
     print("byname_audit_test: ok")
     return 0
 

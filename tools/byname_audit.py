@@ -17,6 +17,13 @@ The audit reads the images the ROM stages (the args file `phe image` leaves in t
 
 with a reason defined at the top of that file. The boards differ (one has a modem, another none), so a line that a board does not
 need is not an error; `report` marks the names with their reasons.
+
+A repository of the build (core or a layer) can also say what must NOT be in an image, one text per line in its
+registry/not_in_images.txt:
+
+    <text> <reason>
+
+The audit fails on an image that contains the text (8-bit): a library that was replaced and came back with a static link, say.
 """
 import collections
 import os
@@ -25,7 +32,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "emitter"))
-from paths import BUILD  # noqa: E402
+from paths import ADAPTATION_REGISTRIES, BUILD, CORE  # noqa: E402
 
 ALLOW = os.path.join(HERE, "byname.allow")
 ROM_ARGS = (os.path.join("rom", "p64work", "rom.args"), os.path.join("rom", "full.args"))
@@ -67,9 +74,27 @@ def mentioned(data):
     return {n for n in names if not re.search(r"[\[\]{}]", n)}        # "[filename.dll": a pattern in a help text
 
 
-def missing(files):
-    """({missing name: {images}}, number of images read, [images whose file is not there])."""
-    miss, count, unread = collections.defaultdict(set), 0, []
+def load_banned(dirs=None):
+    """({text: reason}, [errors]) from registry/not_in_images.txt of core and of every layer."""
+    texts, bad = {}, []
+    for d in [os.path.join(CORE, "registry")] + ADAPTATION_REGISTRIES if dirs is None else dirs:
+        path = os.path.join(d, "not_in_images.txt")
+        if not os.path.isfile(path):
+            continue
+        for i, line in enumerate(open(path, encoding="utf-8"), 1):
+            text, _, reason = line.strip().partition(" ")
+            if not text or text.startswith("#"):
+                continue
+            if not reason.strip() or len(text) < 6:
+                bad.append("%s:%d: want '<text of 6 characters or more> <reason>'" % (path, i))
+            else:
+                texts[text] = reason.strip()
+    return texts, bad
+
+
+def missing(files, banned=()):
+    """({missing name: {images}}, number of images read, [images whose file is not there], {banned text: {images}})."""
+    miss, count, unread, found = collections.defaultdict(set), 0, [], collections.defaultdict(set)
     for name, built in files.items():
         if not name.endswith(BINARY):
             continue
@@ -78,10 +103,14 @@ def missing(files):
             continue
         count += 1
         with open(built, "rb") as f:
-            for n in mentioned(f.read()):
-                if n not in files:
-                    miss[n].add(name)
-    return miss, count, unread
+            data = f.read()
+        for n in mentioned(data):
+            if n not in files:
+                miss[n].add(name)
+        for t in banned:
+            if t.encode("ascii") in data:
+                found[t].add(name)
+    return miss, count, unread, found
 
 
 def load_allow(path=ALLOW):
@@ -120,8 +149,12 @@ def main():
         print("byname_audit: no ROM args file below %s: build the image first" % BUILD)
         return 1
     files = rom_files(rom)
-    miss, count, unread = missing(files)
-    allow, bad = load_allow()
+    banned, bad = load_banned()
+    miss, count, unread, found = missing(files, banned)
+    allow, more = load_allow()
+    bad += more
+    for t in sorted(found):
+        bad.append("%s must not be in an image (%s), but it is in: %s" % (t, banned[t], " ".join(sorted(found[t])[:6])))
     if unread:                                  # the kernel's parts sit in folders of their own; many = the audit looks in the wrong place
         note = "%s: %d images not found: %s" % (rom, len(unread), " ".join(sorted(unread)[:6]))
         if len(unread) * 100 > count:
@@ -138,8 +171,8 @@ def main():
         print("byname_audit: %s is in no ROM file, but loaded or named by: %s" % (n, " ".join(sorted(miss[n])[:6])))
     for b in bad:
         print("byname_audit: " + b)
-    print("byname_audit: %d images read, %d names not in the ROM, %d of them new -- %s"
-          % (count, len(miss), len(new), "FAILED" if new or bad else "ok"))
+    print("byname_audit: %d images read, %d names not in the ROM, %d of them new, %d texts that must not be there -- %s"
+          % (count, len(miss), len(new), len(banned), "FAILED" if new or bad else "ok"))
     if new:
         print("  add the missing part to the image, or a line to tools/byname.allow with the reason why it may be missing")
     return 1 if cmd == "check" and (new or bad) else 0
