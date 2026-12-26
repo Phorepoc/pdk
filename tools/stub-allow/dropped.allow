@@ -67,6 +67,7 @@ D15 avkon aknecs.cpp
 D1 avkon akndiscreetpopupcontrol.cpp
 D1 avkon aknskinnableclockface.cpp
 D1 avkonfep aknfepfnkeymanager.cpp
+D1 avkonfep aknfepuiinputstateqwerty.cpp
 D1 backend fdesc.cpp
 D1 backend ftable.cpp
 D1 backend handlefms.cpp
