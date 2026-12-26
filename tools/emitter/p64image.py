@@ -19,7 +19,7 @@ ELF64 and AArch64 relocation numbers: "ELF for the Arm 64-bit Architecture (AAEL
 mapped onto the same set (the x86-64 psABI numbers).
 
     p64image.py build <elf> <out> [--exe] [--entry SYM] [--export SYM ...] [--export-file F] [--import DLL=F ...]
-                                  [--uid2 N] [--uid3 N] [--heap MIN,MAX] [--stack N]
+                                  [--uid2 N] [--uid3 N] [--heap MIN,MAX] [--stack N] [--caps N]
     p64image.py check <elf> <img> [--export SYM ...]      (loads the image at two run addresses above 4 GB and
                                                            compares every relocated word with the ELF)
 """
@@ -417,6 +417,7 @@ def main():
     ap.add_argument("--uid3", type=lambda s: int(s, 0), default=0)
     ap.add_argument("--heap", help="MIN,MAX (the mmp's EPOCHEAPSIZE)")
     ap.add_argument("--stack", type=lambda s: int(s, 0), default=None, help="the mmp's EPOCSTACKSIZE")
+    ap.add_argument("--caps", type=lambda s: int(s, 0), default=0, help="the capability set as one number (bit = TCapability)")
     ap.add_argument("--export-file", help="export list (ordinal = line number)")
     ap.add_argument("--import", dest="imports", action="append", default=[], help="DLLNAME=export-list file")
     a = ap.parse_args()
@@ -424,7 +425,8 @@ def main():
         exports = a.export + (read_def(a.export_file) if a.export_file else [])
         imports = [(i.split("=", 1)[0], read_def(i.split("=", 1)[1])) for i in a.imports]
         heap = tuple(int(x, 0) for x in a.heap.split(",")) if a.heap else None
-        img = build(a.elf, exports, a.entry, a.exe, uid2=a.uid2, uid3=a.uid3, imports=imports, heap=heap, stack=a.stack)
+        img = build(a.elf, exports, a.entry, a.exe, uid2=a.uid2, uid3=a.uid3, imports=imports, heap=heap, stack=a.stack,
+                    caps=a.caps)
         open(a.img, "wb").write(img)
         print("P64IMAGE BUILD %s: %d bytes" % (a.img, len(img)))
     else:
