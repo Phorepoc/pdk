@@ -245,6 +245,7 @@ D1 sysstatemgr main.cpp
 D1 sysversioninfo sysversioninfo.cpp
 D1 tactilevibraplugin tactilevibraplayer.cpp
 D1 tcpip6 iface.cpp
+D1 thumbnailimageprovider thumbnailimagedecoder.cpp
 D1 thumbnailserver thumbnailserver.cpp
 D1 tonehwdevice tonehwdevice.cpp
 D1 tzserver tzlocalizationdb.cpp
