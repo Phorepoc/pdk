@@ -46,7 +46,10 @@ D21 profilesgstonesplugin cprofilenavipanecontainer.cpp
 D21 profilesgstonesplugin cprofilesgstonespluginsettingshandlerdrmempty.cpp
 D1 shwslideshowviewplugin shwslideshowviewplugin.cpp
 D1 ccapputil ccappimagedecoding.cpp
+D1 glxgridview glxgridviewcontainer.cpp
+D1 glxgridview glxgridviewmlobserver.cpp
 D1 ihl cihlfileimage.cpp
+D1 mpxvideoplaybackviews mpxvideoplaybackcontainer.cpp
 D1 pbk2presentation cpbk2imagereader.cpp
 D1 uniutils uniimageprocessor.cpp
 D1 vcxmyvideoscollectionplugin vcxmyvideoscollectionpluginproxy.cpp
