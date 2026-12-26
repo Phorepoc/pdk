@@ -58,11 +58,13 @@ D1 alfrenderstage alfrssendbuffer.cpp
 D1 apparc apacmdln.cpp
 D1 arimp3decmmfcodec arimp3decmmfcodec.cpp
 D1 audiocodec audiocodec.cpp
+D1 avkon aknsmileyutils.cpp
 D1 avkon aknadaptivesearchgrid.cpp
 D1 avkon aknappui.cpp
 D15 avkon aknecs.cpp
 D1 avkon akndiscreetpopupcontrol.cpp
 D1 avkon aknskinnableclockface.cpp
+D1 avkonfep aknfepfnkeymanager.cpp
 D1 backend fdesc.cpp
 D1 backend ftable.cpp
 D1 backend handlefms.cpp
@@ -200,6 +202,7 @@ D1 phoneuicontrol cphonestatestartup.cpp
 D1 phoneuistates cphonegeneralgsmmessageshandler.cpp
 D1 plan securityinfo.cpp
 D1 platformenv driveinfopatchdata.cpp
+D1 ptiengine ptiengineimpl.cpp
 D1 ptikeymappings_itut_01 ptikeymappings_itut_01.cpp
 D3 recsisx patchdata.cpp
 D1 scdv cdsb.cpp

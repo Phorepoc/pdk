@@ -544,11 +544,17 @@ def return_census(src: str, flags: list[str]) -> None:
     """Falling off the end of a non-void function is undefined; GCC treats that end as unreachable
     and deletes code on the way to it (Speed dial's CreateIndexIconsL lost its loop exit), RVCT just
     returned garbage. The build runs with -w: re-run the TU syntax-only with -Wreturn-type and append
-    every such site to the report. Opt-in (X32_RETURN_CENSUS=<file>); a normal build is unchanged."""
-    cmd = ["gcc", *[f for f in flags if f != "-w"], "-fsyntax-only", "-Wno-all", "-Wreturn-type", src]
+    every such site to the report. The same for a reference to a temporary or a local (-Wreturn-local-addr): GCC returns
+    a null reference there (the MMS server read its folder name from address 0), RVCT handed out the dead stack slot.
+    Opt-in (X32_RETURN_CENSUS=<file>); a normal build is unchanged."""
+    cmd = [CC, *[f for f in flags if f != "-w"], "-fsyntax-only", "-Wno-all", "-Wreturn-type", "-Wreturn-local-addr", src]
     r = run(cmd, cwd=BUILD)
-    hits = [l for l in (r.stdout + r.stderr).splitlines()
-            if "control reaches end of non-void function" in l or "no return statement in function" in l]
+    hits, where = [], ""
+    for l in (r.stdout + r.stderr).splitlines():
+        if ": In " in l and l.endswith(":"):
+            where = l.split(": In ", 1)[1][:-1]     # "member function 'const TDesC& CMmsSettings::LocalModeIn()'": a macro hides the place
+        elif "control reaches end of non-void function" in l or "no return statement in function" in l or "[-Wreturn-local-addr]" in l:
+            hits.append(f"{l} | {where} | {src}")
     if hits:
         with open(RETURN_CENSUS, "a") as fh:
             fh.write("\n".join(hits) + "\n")
