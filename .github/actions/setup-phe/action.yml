@@ -34,8 +34,8 @@ runs:
         base="https://github.com/Phorepoc/pdk/releases/download/$VERSION"
         dir="$RUNNER_TOOL_CACHE/phe/$VERSION/$arch"
         mkdir -p "$dir" && cd "$dir"
-        curl -fsSL -o "$name" "$base/$name"
-        curl -fsSL -o SHA256SUMS "$base/SHA256SUMS"
+        curl -fsSL --retry 5 --retry-all-errors -o "$name" "$base/$name"
+        curl -fsSL --retry 5 --retry-all-errors -o SHA256SUMS "$base/SHA256SUMS"
         grep " $name\$" SHA256SUMS | sha256sum -c -
         if [ -n "$PIN" ]; then echo "$PIN  $name" | sha256sum -c -; fi
         tar -xzf "$name" phe phonelab

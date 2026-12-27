@@ -183,7 +183,7 @@ jobs:
           # what changed since the previous release (the newest one: this one is made after), by the pdk it was built with
           pdk=$(awk '$1 == "pdk" { print $2 }' out/built-from.txt)
           for ref in "$pdk" main; do   # (a pdk older than release_notes.py: the current one)
-            curl -fsSL -o /tmp/release_notes.py \
+            curl -fsSL --retry 5 --retry-all-errors -o /tmp/release_notes.py \
               "https://raw.githubusercontent.com/${{ github.repository_owner }}/pdk/$ref/tools/ci/release_notes.py" && break
           done
           python3 /tmp/release_notes.py --repo "${{ github.repository }}" --built-from out/built-from.txt --out notes.md
