@@ -45,6 +45,7 @@ D1 msgmailviewer msgmailviewerattachmentsdlg.cpp
 D21 profilesgstonesplugin cprofilenavipanecontainer.cpp
 D21 profilesgstonesplugin cprofilesgstonespluginsettingshandlerdrmempty.cpp
 D1 shwslideshowviewplugin shwslideshowviewplugin.cpp
+D1 caleninterimutils2 caleninterimutils2impl.cpp
 D1 ccapputil ccappimagedecoding.cpp
 D1 glxgridview glxgridviewcontainer.cpp
 D1 glxgridview glxgridviewmlobserver.cpp
