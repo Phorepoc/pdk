@@ -322,6 +322,12 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
         names = _def_names(os.path.join(B.MMP.BASE, comp["def"])) if "def" in comp else []
         archives = list(archives) + list(sys_archives)
         force = ["-Wl,-u," + n for n in names]
+    elif not m.is_exe and (comp.get(f"{B.ARCH}_archives") or comp.get("x32_archives")):
+        # a DLL made of prebuilt archives (Pango, GTK): only the members that define its .def's names, as in the x32 link
+        # (an archive is searched for what is still undefined: without these the DLL came out empty)
+        defp = os.path.join(B.MMP.BASE, comp["def"]) if "def" in comp else m.def_path()
+        have = {p[2] for a in archives for p in (l.split() for l in _run([_tool(B, "nm"), "--defined-only", a]).stdout.splitlines()) if len(p) == 3}
+        force = ["-Wl,-u," + n for n in (_def_names(defp) if defp and os.path.exists(defp) else []) if n in have]
     # an image that throws or catches (eh, or a reference to the exception runtime): its .eh_frame_hdr is the exception
     # descriptor of its P64 image (p64image.py), which the kernel hands pheeh's _dl_find_object
     if ehdll or sys_archives:
