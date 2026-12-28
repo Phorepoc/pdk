@@ -84,6 +84,9 @@ def component_files(keys, arm, sis=True):
         man = os.path.join(BUILD, "romfiles", rom + ".romfiles")
         if os.path.isfile(man):
             lines += open(man).read().split()
+        elif m.resource_blocks:
+            # without them the package installs, and its program ends at its start with "not found"
+            sys.exit(f"make_sis: {key} has resources but {man} was not built: run the resource step first (phe component resources {key})")
         for line in lines:
             target, _, host = line.partition("=")
             t = target.replace("/", "\\")
