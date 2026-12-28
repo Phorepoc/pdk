@@ -165,7 +165,6 @@ D1 libpthread pthread_mutex_destroy.cpp
 D1 libpthread pthread_mutex_trylock.cpp
 D1 libpthread pthread_mutex_unlock.cpp
 D1 sanimctrl sanimctrl.cpp
-D1 splashscreen splashscreen.cpp
 D1 startup startupview.cpp
 D1 customcmds cmdpublishsimownedandchanged.cpp
 D1 ssmcmd cmdcreateswp.cpp

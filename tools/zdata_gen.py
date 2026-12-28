@@ -116,6 +116,8 @@ GENERATED = [
     ("data/sounds/digital/alarm.aac", "data/sounds/alarm.wav"),
     # the ringing and alert tones the profiles name (core os/config/cenrep/101F8798.txt)
     *(("data/sounds/digital/%s.wav" % n.capitalize(), "data/sounds/%s.wav" % n) for n in ("marimba", "bell", "message", "email", "chat", "beep")),
+    # the start-up animation (core os/src/phebootanim)
+    ("resource/phebootanim/bootanim.dat", "data/bootanim/bootanim.dat"),
 ]
 # never from here: SIS stubs (no software installer on the board)
 SKIP = ("system/install/",)

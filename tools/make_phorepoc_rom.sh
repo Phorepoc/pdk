@@ -250,8 +250,8 @@ if [ -n "${BOOT:-}" ]; then
   # (appended, they landed under [EXTENDEDFADER] and were ignored).
   [ "${TACTILE:-1}" = 1 ] && { [ -f "$BUILD/arm/img/tactileclickplugin.dll" ] || [ -f "$BUILD/x32img/tactileclickplugin.dll" ] && FADER_INI=("KEYCLICKPLUGIN tactileclickplugin.dll" "KEYCLICKPLUGINFIXED" "${FADER_INI[@]}"); }
   # the window server's root window is what the screen shows while no program's window covers it (between the start-up picture and the
-  # home screen, at a shutdown). Its default colour is white: a white frame. The start-up picture's background instead (0x00bbggrr).
-  FADER_INI=("ROOTBACKGROUNDCOLOR 0x100d0b" "${FADER_INI[@]}")
+  # home screen, at a shutdown). Its default colour is white: a white frame. The start-up animation's background instead (0x00bbggrr).
+  FADER_INI=("ROOTBACKGROUNDCOLOR 0x000000" "${FADER_INI[@]}")
   if [ "$SSMBOOT" = 1 ]; then python3 "$TOOLS/mkwsini.py" "$BUILD/rom/wsini_app.ini" - "${FADER_INI[@]}"
   else python3 "$TOOLS/mkwsini.py" "$BUILD/rom/wsini_app.ini" bootui "${FADER_INI[@]}"; fi
   python3 "$TOOLS/features_dat.py" "$BUILD/rom/features.dat" >/dev/null
