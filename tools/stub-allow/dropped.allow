@@ -122,6 +122,7 @@ D1 eapol eap_am_tools_symbian.cpp
 D1 ecampluginsupport ecaminfo.cpp
 D1 ecampluginsupport ecampluginsupport.cpp
 D1 eikcoctl eikcba.cpp
+D1 eikcoctl eikedwin.cpp
 D1 eiksrvui eikkeysoundserver.cpp
 D1 eposlmdbmanlib epos_hposlmdatabaseinfo.cpp
 D4 estlib jmp_marm.cia
