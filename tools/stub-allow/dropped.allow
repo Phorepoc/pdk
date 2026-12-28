@@ -80,6 +80,7 @@ D1 avkonfep aknfepuiinputstateqwerty.cpp
 D1 backend fdesc.cpp
 D1 backend ftable.cpp
 D1 backend handlefms.cpp
+D1 backend handlenms.cpp
 D1 backend upipedesc.cpp
 D1 backend uredirdesc.cpp
 D1 backend usocket.cpp
@@ -154,6 +155,7 @@ D16 hwrmstubplugins vibraplugin.cpp
 D1 hwrmvibraclient hwrmvibraimpl.cpp
 D1 javascriptcore snprintf.c
 D1 keyrouter keyrouter.cpp
+D1 libc clock_funcs.cpp
 D1 libc getenv.c
 D1 libc getnameinfo.c
 D4 libc jmp_marm.cia
@@ -165,6 +167,7 @@ D1 libpthread mutex.cpp
 D1 libpthread pthread_mutex_destroy.cpp
 D1 libpthread pthread_mutex_trylock.cpp
 D1 libpthread pthread_mutex_unlock.cpp
+D1 libpthread pthread_once.cpp
 D1 sanimctrl sanimctrl.cpp
 D1 startup startupview.cpp
 D1 customcmds cmdpublishsimownedandchanged.cpp
@@ -295,6 +298,8 @@ D1 avkon akndef.cpp
 D1 sisregistryserver sisregistrycache.cpp
 # patched copies (D1): about 90%, efat32 sl_vfat 97%, filemanager 99% the release's lines
 D1 about aboutcontainer.cpp
+D1 efat32 sl_dir.cpp
+D1 efat32 sl_mnt.cpp
 D1 efat32 sl_vfat.cpp
 D1 filemanager cfilemanagercontainerbase.cpp
 # charconv plug-ins: the release's generated sources, made by our build with the release's cnvtool from its data (core 67c5a8c)
