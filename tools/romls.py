@@ -28,6 +28,10 @@ def _walk(d, base, rom_off, addr, prefix, out, depth=0):
     while p < end:
         fsz, lin, att, nl = struct.unpack_from("<IIBB", d, p)
         name = d[p + 10:p + 10 + 2 * nl].decode("utf-16-le", "replace")
+        # chance data (a compressed part of the image) can look like a header: a real entry has a printable name, fits its directory and the image
+        if not name or not name.replace(" ", "x").isprintable() or "\ufffd" in name or set(name) & set('\\/:*?"<>|') \
+                or p + 10 + 2 * nl > end or (not att & 0x10 and fsz > len(d)):
+            raise ValueError
         p = (p + 10 + 2 * nl + 3) & ~3
         path = prefix + name
         if att & 0x10:
