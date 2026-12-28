@@ -54,7 +54,7 @@ shift 2
     echo "repo $name $(g rev-parse HEAD)$dirty"
     if [ -n "$dirty" ]; then
       echo "diff $name $(g diff HEAD -- "$skip" 2>/dev/null | sha256sum | cut -c1-12)"
-      g diff HEAD --name-only -- "$skip" 2>/dev/null | head -40 | sed "s#^#changed $name #"
+      g diff HEAD --name-only -- "$skip" 2>/dev/null | sed -n "1,40s#^#changed $name #p"
     fi
   done
   if [ -n "${PHOREPOC_RECORD_REPOS:-}" ]; then
