@@ -886,8 +886,8 @@ def build(key: str) -> int:
         # own_entry: the start-up code that is wholly Phorepoc's, for a ported program whose licence takes no EPL-only code (GPL-2.0-only)
         entry_src = (os.path.join(XU, "xu_exe_own.cpp" if comp.get("own_entry") else "xu_exe.cpp"), [])
     else:
-        entry_src = (os.path.join(XU, "xu_dll.cpp"), [f"-DDLL_UID3=0x{uid3:08x}"] + (["-DPH_DLL_EH=1"] if ehdll else []))
-        rt += [(os.path.join(EKA, "euser", "epoc", "up_dll_tls.cpp"), []),
+        entry_src = (os.path.join(XU, "xu_dll_own.cpp" if comp.get("own_entry") else "xu_dll.cpp"), [f"-DDLL_UID3=0x{uid3:08x}"] + (["-DPH_DLL_EH=1"] if ehdll else []))
+        rt += [] if comp.get("own_entry") else [(os.path.join(EKA, "euser", "epoc", "up_dll_tls.cpp"), []),
                (os.path.join(EKA, "euser", "epoc", "up_dll_file.cpp"), [])]
     if rtti:
         rt += [(os.path.join(OS_ROOT, "toolchain", "dll_rt", "rtti_rt.cpp"), [])]

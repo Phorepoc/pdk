@@ -85,11 +85,11 @@ def runtime(B, m, comp, uid3: int = 0):
         entry = (entry, [])
     else:
         uid3 = uid3 or (m.uids[1] if len(m.uids) > 1 else 0)
-        entry = (os.path.join(B.XU, "xu_dll.cpp"), [f"-DDLL_UID3=0x{uid3:08x}"]) if _x86(B) else \
+        entry = (os.path.join(B.XU, "xu_dll_own.cpp" if comp.get("own_entry") else "xu_dll.cpp"), [f"-DDLL_UID3=0x{uid3:08x}"]) if _x86(B) else \
             (os.path.join(B.RUNTIME, "dll_entry.cpp"), [])
     if not comp.get("own_new"):
         rt.append((B.lp64_source(os.path.join(B.EKA, "common", "gcchelp.cpp")), []))
-    if not m.is_exe:
+    if not m.is_exe and not (comp.get("own_entry") and _x86(B)):     # (xu_dll_own.cpp has them)
         rt += [(B.lp64_source(os.path.join(B.EKA, "euser", "epoc", "up_dll_tls.cpp")), []),
                (B.lp64_source(os.path.join(B.EKA, "euser", "epoc", "up_dll_file.cpp")), [])]
     return entry, rt
