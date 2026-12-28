@@ -30,7 +30,7 @@ typedef struct { long long __ll; long double __ld; } max_align_t;
 namespace std { using ::max_align_t; }
 #endif
 #endif
-// ---- JSC/WebKit spike additions: POSIX/glibc names Open C lacks (declarations only; each is a porting item, see browser-plan.md P0 results)
+// ---- JSC/WebKit spike additions: POSIX/glibc names Open C lacks (declarations only; each is a porting item)
 #ifdef __cplusplus
 extern "C" {
 #else

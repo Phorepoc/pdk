@@ -285,7 +285,7 @@ def cmd_check(arch, rom_args, core=False):
             print(f"  {image}: {(demangle([n]) or [n])[0]}")
         if len(new) > 60:
             print(f"  ... and {len(new) - 60} more")
-        print("  Give the name a real provider, or (with the user's decision) add it to tools/stub-allow with a reason.")
+        print("  Give the name a real provider, or add it to tools/stub-allow with a reason.")
     gone = [] if core else sorted(e for e in set(allow) - real if "board" not in reasons.get(allow[e], (0, 0, 0, ""))[3])
     if gone:
         bad += 1
