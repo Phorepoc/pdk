@@ -883,7 +883,8 @@ def build(key: str) -> int:
                    (os.path.join(EKA, "euser", "epoc", "up_dll_tls.cpp"), []),    # Dll::Tls/SetTls/FreeTls (edllstub.lib)
                    (os.path.join(EKA, "euser", "epoc", "up_dll_file.cpp"), [])]
     elif m.is_exe:
-        entry_src = (os.path.join(XU, "xu_exe.cpp"), [])
+        # own_entry: the start-up code that is wholly Phorepoc's, for a ported program whose licence takes no EPL-only code (GPL-2.0-only)
+        entry_src = (os.path.join(XU, "xu_exe_own.cpp" if comp.get("own_entry") else "xu_exe.cpp"), [])
     else:
         entry_src = (os.path.join(XU, "xu_dll.cpp"), [f"-DDLL_UID3=0x{uid3:08x}"] + (["-DPH_DLL_EH=1"] if ehdll else []))
         rt += [(os.path.join(EKA, "euser", "epoc", "up_dll_tls.cpp"), []),

@@ -81,7 +81,7 @@ def runtime(B, m, comp, uid3: int = 0):
     """(entry source, [(source, extra flags)]) for one image."""
     rt = []
     if m.is_exe:
-        entry = os.path.join(B.XU, "xu_exe.cpp") if _x86(B) else os.path.join(B.RUNTIME, "exe_entry.cpp")
+        entry = os.path.join(B.XU, "xu_exe_own.cpp" if comp.get("own_entry") else "xu_exe.cpp") if _x86(B) else os.path.join(B.RUNTIME, "exe_entry.cpp")
         entry = (entry, [])
     else:
         uid3 = uid3 or (m.uids[1] if len(m.uids) > 1 else 0)
