@@ -90,6 +90,7 @@ WRAPS = ["_ZN8E32Image11LoadCodeSegERK7RLdrReq"]
 #      symcc's -I on the kernel tree (kernel/eka/common) would shadow it with the kernel's common.h -> e32panic.h
 #      -> `enum TBasePanic`, which collides with sf_std.h's `enum TFsFault`. -iquote is searched before every -I.
 #  (2) -DSYMBIAN_ENABLE_64_BIT_FILE_SERVER_API: a variant-wide macro the real build sets (KCurrentPosition64 ...).
+#      -DSYMBIAN_ENABLE_FAT_DIRECTORY_OPT, variant-wide on S^3 too: the FAT drives' folder cache of 128 to 256 KB instead of 16 KB.
 #  (3) -fno-access-control: sf_func.h declares TFsAddCompositeMount::AddFsToCompositeMountL private unless __GCC32__
 #      is defined (we do not: it pulls __declspec spellings that break e32def.h), and sf_std.h befriends that private
 #      member -> modern g++ rejects it. Relaxes only the compile-time check; no layout/codegen change.
@@ -104,7 +105,7 @@ _FS_TUS = (
         "sf_memory_client", "sf_plugin_shim", "sf_notifier_handlers", "sf_pool", "sf_lepoc", "sf_inflate",
         "sf_cache", "sf_decomp", "sf_pgcompr")]
     + [("srom", "sr_rom")])
-_FS_EXTRA = ["-DSYMBIAN_ENABLE_64_BIT_FILE_SERVER_API", "-DSYMBIAN_DISTINCT_LOCALE_MODEL", "-fno-access-control",
+_FS_EXTRA = ["-DSYMBIAN_ENABLE_64_BIT_FILE_SERVER_API", "-DSYMBIAN_DISTINCT_LOCALE_MODEL", "-DSYMBIAN_ENABLE_FAT_DIRECTORY_OPT", "-fno-access-control",
              *[a for d in ("inc", "sfile", "sfsrv", "ftrace") for a in ("-iquote", os.path.join(FS_DIR, d))],
              *["-I" + os.path.join(FS_DIR, d) for d in ("sfsrv", "sfile", "inc", "ftrace", "sfat32")],
              "-I" + os.path.join(devlink.SRC, "kernel", "eka", "include"),
@@ -124,6 +125,12 @@ _RELOC_FIX = ("r = RelocateCode();"
               "PhPatchVfpVectors((TUint32*)iCodeLoadAddress, iTextSize); }")
 
 
+# The test that a ROM DLL has the wanted exports: ordinals count from 1, the 2010 line tests the export after the wanted
+# one (and reads past the end for the last): an import whose neighbour is absent was refused with KErrNotSupported.
+_ROMEXP_LINE = "if (xd[*p] == 0)"
+_ROMEXP_FIX = "if (*p != 0 && xd[*p - 1] == 0)"
+
+
 def _patched(src: str, workdir: str) -> str:
     """The 2010 loader range-checks an ELF import's WHOLE code word as its ordinal (svElfDerivedGetImportInfo copies it
     unmasked into iCurrentImportList, which CheckRequiredImports then compares with the exporter's export count): an image
@@ -138,8 +145,10 @@ def _patched(src: str, workdir: str) -> str:
     out = os.path.join(workdir, "sf_lepoc.cpp")
     if _RELOC_LINE not in text:
         sys.exit("efile: sf_lepoc.cpp: the RelocateCode line to patch is not where it was")
+    if text.count(_ROMEXP_LINE) != 1:
+        sys.exit("efile: sf_lepoc.cpp: the line that tests a ROM export is not where it was")
     with open(out, "w", encoding="latin-1", newline="") as fh:
-        fh.write(text.replace(_ORD_LINE, _ORD_FIX, 1).replace(_RELOC_LINE, _RELOC_FIX, 1))
+        fh.write(text.replace(_ORD_LINE, _ORD_FIX, 1).replace(_RELOC_LINE, _RELOC_FIX, 1).replace(_ROMEXP_LINE, _ROMEXP_FIX, 1))
     return out
 
 

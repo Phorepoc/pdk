@@ -48,7 +48,7 @@ BASE = {
     "efsrv": dict(rom="efsrv.dll", exe=False, uid2=0x1000008D, uid3=0x100039E4, def_=_FS + "/eabi/efsrvu.def",
                   libs=["euser", "hal"], defs=[]),
     "efile": dict(rom="efile.exe", exe=True, uid2=0x1000008D, uid3=0x100039E3, def_=_FS + "/eabi/efileu.def",
-                  libs=["euser", "efsrv", "hal"], defs=["-DSYMBIAN_DISTINCT_LOCALE_MODEL"],
+                  libs=["euser", "efsrv", "hal"], defs=["-DSYMBIAN_DISTINCT_LOCALE_MODEL", "-DSYMBIAN_ENABLE_FAT_DIRECTORY_OPT"],
                   stack=0x5000, heap=(0x1000, 0x800000),
                   # the loader's answer for a driver built into the kernel (efile.tus: ldr_builtin_devices.cpp, as
                   # build_efile_exe.py links the 32-bit one): LoadLogicalDevice of it = KErrAlreadyExists
