@@ -101,7 +101,7 @@ import case_shim as CS                               # noqa: E402
 import devlink                                      # noqa: E402
 import e32image                                     # noqa: E402
 import elf                                          # noqa: E402
-from euser_def import DefMap, parse_def             # noqa: E402
+from euser_def import DefMap, own_def_gaps, parse_def   # noqa: E402
 STRINGTABLE_PL = os.path.join(MMP.BASE, "oss.FCL.sf.os.ossrv", "lowlevellibsandfws", "apputils",
                               "stringtools", "stringtable.pl")
 
@@ -1185,6 +1185,8 @@ def build(key: str) -> int:
                 dn = defmap.name(ordn)
                 if dn:
                     unimpl_ords.append(("ABSENT" if dn in defmap.absent else "GAP", ordn, dn))
+    if not comp.get("def_gaps") and own_def_gaps(defp, unimpl_ords):       # def_gaps=True: empty here on purpose
+        raise SystemExit(f"{key}: " + own_def_gaps(defp, unimpl_ords))
     import_list = devlink.import_blocks(ext, imports, dll_order=dll_order, arch="x32")
     if data_imps:
         blocks = {d: list(e) for d, e in import_list}

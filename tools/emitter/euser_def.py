@@ -16,6 +16,7 @@ euser.dll rather than a bespoke one.
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 
@@ -58,3 +59,15 @@ def parse_def(path: str) -> DefMap:
             return DefMap({}, 0)
         raise ValueError(f"no exports parsed from {path}")
     return DefMap(by_ordinal, max(by_ordinal), frozenset(data_names), frozenset(absent))
+
+
+def own_def_gaps(path: str | None, unimpl: list[tuple[str, int, str]]) -> str | None:
+    """The complaint when a .def of our own (under os/src or its merged view osview/src; not one of the 2010 sources) names
+    exports that nothing defines, else None. A misspelt mangled name links without a word, and its caller panics with EUSRNIMP.
+    A library that is empty on an architecture says def_gaps=True in the registry. Builds for LP64 are not checked: their
+    mangled names differ (size_t)."""
+    gaps = [(n, o) for kind, o, n in unimpl if kind == "GAP"]
+    if not (path and gaps and re.search("/(os|osview)/src/", os.path.abspath(path).replace(os.sep, "/"))):
+        return None
+    return (f"{os.path.basename(path)} names {len(gaps)} export(s) that no source defines: "
+            + ", ".join(f"{n} @ {o}" for n, o in gaps[:5]))

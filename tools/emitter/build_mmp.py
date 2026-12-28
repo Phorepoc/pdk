@@ -51,7 +51,7 @@ import mmp as MMP
 import objcache as OC
 from e32image import build_dll
 from elf import Elf32, extract
-from euser_def import parse_def
+from euser_def import own_def_gaps, parse_def
 from paths import PDK, OS_ROOT, SYMBIAN, BUILD, has_layer, prefix_maps, prune_gated, resolve as rpath
 from refcheck import check_image, format_result
 
@@ -969,6 +969,8 @@ def build(key: str, rsc_only: bool = False) -> int:
                 export_offsets.append(stub_off)
                 if n:
                     unimpl_ords.append(("ABSENT" if n in defmap.absent else "GAP", ordn, n))
+    if not comp.get("def_gaps") and own_def_gaps(defp, unimpl_ords):       # def_gaps=True: empty here on purpose
+        raise SystemExit(f"{key}: " + own_def_gaps(defp, unimpl_ords))
     import_list = devlink.import_blocks(ext, imports, dll_order=dll_order)
     if data_imps:
         blocks = {d: list(e) for d, e in import_list}
