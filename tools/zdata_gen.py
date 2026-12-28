@@ -111,6 +111,8 @@ GENERATED = [
     ("resource/apps/matrixmenudata.mbg", ".epoc32/include/matrixmenudata.mbg"),
     # the SWI policy: exported by the release only for non-S60 builds -> core's default (config/)
     ("system/data/swipolicy.ini", "config/swi/swipolicy.ini"),
+    # the network buffers: more of them than the release gives a GPRS phone (core os/config/commsfw/c32start.ini)
+    ("private/101f7988/c32start.ini", "config/commsfw/c32start.ini"),
     # the organizer's alarm tones as WAV data under their release names: the image has no AAC decoder (core os/data/sounds)
     ("data/sounds/digital/clock.aac", "data/sounds/clock.wav"),
     ("data/sounds/digital/alarm.aac", "data/sounds/alarm.wav"),
