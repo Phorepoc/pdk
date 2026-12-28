@@ -112,6 +112,23 @@ func TestPeekPokeDump(t *testing.T) {
 	}
 }
 
+func TestLostPeekLineIsAskedForAgain(t *testing.T) {
+	r := newRig(t, 50)
+	r.ph.Mem[0x1004] = 0xdeadbeef
+	r.ph.LosePeek = 1
+	res, err := r.s.Exec(ctx(t, 5*time.Second), "test", "dump", device.Args{"ranges": "0x1000:4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := res.([]phlink.Word); len(w) != 4 || w[1].Addr != "0x00001004" || w[1].Value != "0xdeadbeef" {
+		t.Fatalf("dump %+v", w)
+	}
+	r.ph.LosePeek = 100
+	if _, err = r.s.Exec(ctx(t, 5*time.Second), "test", "dump", device.Args{"ranges": "0x1000:4"}); err == nil {
+		t.Fatal("a word that never came is not an error")
+	}
+}
+
 func TestUnknownArgumentIsAnError(t *testing.T) {
 	r := newRig(t, 50)
 	_, err := r.s.Exec(ctx(t, 5*time.Second), "test", "peek", device.Args{"addr": "0x01ca0000", "cnt": float64(4)})

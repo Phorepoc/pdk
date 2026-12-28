@@ -347,30 +347,51 @@ func (d *Driver) peek(ctx context.Context, l device.Link, addr uint32, n int) ([
 		return nil, fmt.Errorf("count must be 1..64")
 	}
 	addr &^= 3
+	// The words share the line with the phone's log, and a line can get lost or cut there: ask again until every word came
+	got := map[uint64]string{}
+	var err error
+	for try := 0; try < peekTries && len(got) < n; try++ {
+		if err = d.peekOnce(ctx, l, addr, n, got); err != nil && ctx.Err() != nil {
+			return nil, err
+		}
+	}
+	if len(got) < n {
+		if err == nil {
+			err = fmt.Errorf("%d of %d words came", len(got), n)
+		}
+		return nil, fmt.Errorf("peek reply incomplete: %w", err)
+	}
+	out := make([]Word, 0, n)
+	for i := 0; i < n; i++ {
+		a := uint64(addr) + uint64(i)*4
+		out = append(out, Word{Addr: fmt.Sprintf("0x%08x", a), Value: got[a]})
+	}
+	return out, nil
+}
+
+const peekTries = 4
+
+func (d *Driver) peekOnce(ctx context.Context, l device.Link, addr uint32, n int, got map[uint64]string) error {
 	m := l.Mark()
 	if err := l.Write(ctx, cmd9('P', addr, uint32(n))); err != nil {
-		return nil, err
+		return err
 	}
 	c, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	last := fmt.Sprintf("%08x", addr+uint32(n-1)*4)
 	re := regexp.MustCompile(`phlink: P (?i:` + last + `) = `)
-	if _, err := l.WaitLine(c, m, re); err != nil {
-		return nil, fmt.Errorf("peek reply incomplete: %w", err)
-	}
-	var out []Word
-	seen := map[string]bool{}
+	_, err := l.WaitLine(c, m, re)
 	for _, s := range l.LinesSince(m, 4096) {
 		for _, w := range rePeek.FindAllStringSubmatch(s, -1) {
-			a := strings.ToLower(w[1])
-			v := hexU(a)
-			if v >= uint64(addr) && v < uint64(addr)+uint64(n)*4 && !seen[a] {
-				seen[a] = true
-				out = append(out, Word{Addr: "0x" + a, Value: "0x" + strings.ToLower(w[2])})
+			v := hexU(strings.ToLower(w[1]))
+			if v >= uint64(addr) && v < uint64(addr)+uint64(n)*4 {
+				if _, ok := got[v]; !ok {
+					got[v] = "0x" + strings.ToLower(w[2])
+				}
 			}
 		}
 	}
-	return out, nil
+	return err
 }
 
 type PushResult struct {

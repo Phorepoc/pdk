@@ -32,6 +32,8 @@ type Phone struct {
 	Armed   bool
 	Boots   int
 	FailSum bool // make the next upload fail its check
+	// LosePeek: this many peek replies lose their second line (seen on a real phone, whose log shares the line)
+	LosePeek int
 	// LoseArms: the next n re-arms answer r=0 and reset, but the phone comes back on slot A (seen on a real phone:
 	// the re-arm reported success, U-Boot still started slot A)
 	LoseArms int
@@ -494,7 +496,14 @@ func (p *port) command() {
 			a &^= 3
 			ph.mu.Lock()
 			var sb strings.Builder
+			lose := ph.LosePeek > 0
+			if lose {
+				ph.LosePeek--
+			}
 			for i := uint32(0); i < n; i++ {
+				if lose && i == 1 {
+					continue
+				}
 				fmt.Fprintf(&sb, "phlink: P %08x = %08x\n", a+i*4, ph.Mem[a+i*4])
 			}
 			ph.mu.Unlock()
