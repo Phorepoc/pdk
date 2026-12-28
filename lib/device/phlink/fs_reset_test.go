@@ -82,7 +82,7 @@ func TestFsWriteAllStopsAtAReset(t *testing.T) {
 	f := &fsPhone{frames: make(chan device.Frame, 64), resetAfter: 2}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	n, err := (&Driver{}).fsWriteAll(ctx, f, `c:\data\x.sis`, make([]byte, 10*fsMaxChunk))
+	n, err := (&Driver{}).fsWriteAll(ctx, f, `c:\data\x.sis`, make([]byte, 10*fsMaxChunk), 0)
 	if err == nil || !strings.Contains(err.Error(), "reset") {
 		t.Fatalf("err = %v; want the reset error", err)
 	}

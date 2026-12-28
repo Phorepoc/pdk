@@ -227,7 +227,11 @@ func (d *Driver) pushDelta(ctx context.Context, l device.Link, data []byte, rebo
 				if err := reset(); err != nil {
 					return res, err
 				}
-				if err := l.Write(ctx, padded[p:min(p+16384, end)]); err != nil {
+				// a run that has begun is sent to its end, also after a cancel (finishing: the phone waits for it)
+				fc, done := finishing(ctx)
+				err := l.Write(fc, padded[p:min(p+16384, end)])
+				done()
+				if err != nil {
 					return res, fmt.Errorf("delta write at %d: %w", p, err)
 				}
 				res.Sent += min(p+16384, end) - p

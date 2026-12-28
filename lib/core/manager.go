@@ -102,7 +102,13 @@ func (m *Manager) Exec(ctx context.Context, ss *Session, caller, op string, args
 		defer cancel()
 		ctx = c
 	} else if op != "wait_for" {
-		c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Minute)
+		limit := 15 * time.Minute
+		if op == "fs_write" || op == "push" {
+			// as long as the bytes take: every step has a limit of its own (a write that stalls, a missing answer), and
+			// the cancel op ends it. 145 MB at the 0.12 MB/s of a slow link are 20 minutes.
+			limit = 12 * time.Hour
+		}
+		c, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
 		defer cancel()
 		ctx = c
 	}

@@ -17,6 +17,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -44,7 +45,8 @@ const (
 	// code (EModifierPureKeycode by default): the FEP passes punctuation such as ! that the text op's scan codes lose
 	keyOpText = 14
 
-	fsMaxChunk = 3072 // a write chunk / read length the link takes in one request
+	fsBigChunk = 60 << 10 // the same with the cap "fsbig" (a 145 MB file: a minute instead of twenty)
+	fsMaxChunk = 3072     // a write chunk / read length the link takes in one request
 	// fsHeaderGap: between a file request's header and its payload, for a log transfer in flight to finish (a 1 KB
 	// bulk IN takes well under a millisecond at high speed; 20 ms leaves room for a busy DFC thread)
 	fsHeaderGap = 20 * time.Millisecond
@@ -76,7 +78,7 @@ func fsOps() []device.OpSpec {
 				{Name: "file", Type: "string", Description: "whole file: a server-side source file"},
 				{Name: "blob", Type: "string", Description: "whole file: sha256 of an uploaded blob"},
 				{Name: "data_b64", Type: "string", Description: "one chunk, max 3072 bytes"},
-				{Name: "offset", Type: "int", Description: "the chunk's offset, default 0"},
+				{Name: "offset", Type: "int", Description: "the chunk's offset, default 0; with a whole file: send only what comes after it (the rest of an upload that was cut short)"},
 				{Name: "truncate", Type: "bool", Description: "replace the file (the first chunk of an upload)"},
 			}},
 		{Name: "fs_delete", Capability: "files",
@@ -124,7 +126,19 @@ func symbianErr(code int32) string {
 	return strconv.Itoa(int(code))
 }
 
-// fsRequest sends one 'F' request and waits for the kind-4 blob; returns the data after the status.
+// finishTime: how long the rest of a request may take once its header is out.
+const finishTime = 30 * time.Second
+
+// finishing is the context for the rest of a request whose header is out: neither the op's time limit nor a cancel ends
+// it. The phone counts the announced bytes and holds its log until they are there; a request cut between its header and
+// its payload left it waiting (2026-12-27: a 145 MB upload met the op's limit there, and the link was silent for three
+// hours, every later command being taken for the missing payload).
+func finishing(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), finishTime)
+}
+
+// fsRequest sends one 'F' request and waits for the kind-4 blob; returns the data after the status. A request that has
+// begun is always finished, its reply included (a late reply would be taken for the next request's).
 func (d *Driver) fsRequest(ctx context.Context, l device.Link, op uint32, payload []byte) ([]byte, error) {
 	frames, stop := l.Frames()
 	defer stop()
@@ -134,6 +148,8 @@ func (d *Driver) fsRequest(ctx context.Context, l device.Link, op uint32, payloa
 	if err := l.Write(ctx, cmd9('F', uint32(len(payload)), op)); err != nil {
 		return nil, err
 	}
+	ctx, cancel := finishing(ctx)
+	defer cancel()
 	if len(payload) > 0 {
 		time.Sleep(fsHeaderGap)
 		if err := l.Write(ctx, payload); err != nil {
@@ -271,7 +287,10 @@ func (d *Driver) execFS(ctx context.Context, l device.Link, op string, a device.
 			if err != nil {
 				return nil, true, err
 			}
-			n, err := d.fsWriteAll(ctx, l, p, data)
+			if off > uint64(len(data)) {
+				return nil, true, fmt.Errorf("offset %d is behind the end of the data (%d bytes)", off, len(data))
+			}
+			n, err := d.fsWriteAll(ctx, l, p, data, int(off))
 			if err != nil {
 				return nil, true, fmt.Errorf("after %d of %d bytes: %w", n, len(data), err)
 			}
@@ -462,10 +481,10 @@ func wholeFile(l device.Link, a device.Args) ([]byte, error) {
 	return nil, fmt.Errorf("fs_write needs data_b64 (one chunk at offset), text, file or blob")
 }
 
-// fsWriteAll writes data as the whole file: chunk 0 truncates, each chunk carries its offset, so a chunk the link
+// fsWriteAll writes data as the whole file, or its rest from start on (an upload that was cut short): chunk 0 truncates, each chunk carries its offset, so a chunk the link
 // dropped (no answer while the link is busy) is simply sent again.
-func (d *Driver) fsWriteAll(ctx context.Context, l device.Link, p string, data []byte) (int, error) {
-	off := 0
+func (d *Driver) fsWriteAll(ctx context.Context, l device.Link, p string, data []byte, start int) (int, error) {
+	off := start
 	// a reset mid-transfer (the slot B trial watchdog ends a long upload) must end the transfer: retrying sent the
 	// rest of a 50 MB SIS into the next boot -- golden's early boot -- and wedged its USB serial for 11 hours
 	// (2026-12-21, boot 5259). Every chunk and every retry first checks the lines since the start for a new boot.
@@ -480,8 +499,14 @@ func (d *Driver) fsWriteAll(ctx context.Context, l device.Link, p string, data [
 		m += device.Mark(len(lines))
 		return nil
 	}
+	chunk := fsMaxChunk
+	if len(data)-off > 16*fsMaxChunk {
+		if v, err := d.version(ctx, l); err == nil && slices.Contains(v.Caps, "fsbig") {
+			chunk = fsBigChunk
+		}
+	}
 	for first := true; first || off < len(data); first = false {
-		end := off + fsMaxChunk
+		end := off + chunk
 		if end > len(data) {
 			end = len(data)
 		}
@@ -496,6 +521,9 @@ func (d *Driver) fsWriteAll(ctx context.Context, l device.Link, p string, data [
 			if err = reset(); err != nil {
 				return off, err
 			}
+			if err = ctx.Err(); err != nil { // the op's limit or a cancel: between two requests, never inside one
+				break
+			}
 			if _, err = d.fsRequest(ctx, l, fsOpWrite, payload); err == nil || ctx.Err() != nil {
 				break
 			}
@@ -504,6 +532,7 @@ func (d *Driver) fsWriteAll(ctx context.Context, l device.Link, p string, data [
 			return off, err
 		}
 		off = end
+		l.Progress("send", int64(off), int64(len(data)))
 	}
 	return off, nil
 }
