@@ -84,6 +84,7 @@ D1 backend handlenms.cpp
 D1 backend upipedesc.cpp
 D1 backend uredirdesc.cpp
 D1 backend usocket.cpp
+D1 backend usocketbase.cpp
 D1 backend utilityfuns.cpp
 D1 bitgdi fontbmp.cpp
 D1 bitgdi_nga fontbmp.cpp
