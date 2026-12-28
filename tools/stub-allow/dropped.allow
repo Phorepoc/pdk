@@ -115,6 +115,7 @@ D1 disconnectdlg activedisconnectdlgplugin.cpp
 D2 drmcrypto cmlacrypto.cpp
 D2 drmcrypto omacrypto.cpp
 D1 e32strt estart.cpp
+D1 e32strt_headless estart.cpp
 D1 eapol eap_am_tools_symbian.cpp
 D1 ecampluginsupport ecaminfo.cpp
 D1 ecampluginsupport ecampluginsupport.cpp
