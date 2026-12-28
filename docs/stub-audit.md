@@ -91,31 +91,14 @@ in 27 images (arm) / 8312 in 36 (x32). Most are four stand-ins: `hbcore` 5697 (n
 `alfdecoderserverclient` 76, `dossrv` 63, `dsclient` 39, `goommonitor*` 20/18, `commondsy` 15, `avkon` 7, and a tail of
 1-6 per image (`esocksvr`, `netmeta`, `nifman`, `javascriptcore`, `osncore` ...). `--names` lists them per image.
 
-### Kind 4: named stand-ins (status)
-
-Already the real thing or Phorepoc's implementation: `frametable` (`src/frametable`), `startupadaptationstub` (Phorepoc's
-`StartupAdaptationStub.cpp`: the board's power and reset), `hwrmstubplugins` (Phorepoc's light and vibra plug-ins),
-`messagehandlerfactory` and `custominterfaceproxyfactory` (the reference factories are real code; the message handlers
-they link were the missing part, now built), `wifiprotclient` / `wifiprotplugin` (the real client and plug-in),
-`gfxtransadapter`, `alfclient`/`alfdecoderserverclient`/`goommonitor` (`*_real` on the GPU boards),
-`surfaceupdateclient`; `sgresource` is the real one on every board since the x86 kernel carries the sgdevice LDD.
-
-Still stand-ins, with the way out: `hbcore` (null; the real Orbit core is registered in `components_s4.py` for the Qt
-configuration), `commondsy` (null CDSY controller), `rcse` (null VoIP profile registry; the real engine is RCL_3
-`sf.app.iptelephony/richcallsettingsengine/rcse2` and builds 56/56 here -- it needs `sipprofilecli`, its two CenRep
-files in the ROM and the settings database: R10), `mcssathandler` (source left out), `c32` (`StartC32` from
-`c32_null.cpp`), `power_save_display_mode` (release stub), `licenseetsy` / `simatktsy` (fake modem: a board with a
-modem needs the real TSY), `wapisecuritysettingsui` (stub UI), `iaupdateapi` (kept by decision: the update service is
-decided after going public).
-
 ### Kind 5: dropped sources (checked)
 
 The registry's `drop=[...]` leaves source files of the real mmp out of a build: 87 components, 3 `nosrc` components
 (`surfaceupdateclient`, `alfclient`, `alfdecoderserverclient`) and 1 `x32_mmp` substitution (`drmhelper`).
 Every (component, source) now has a line in `tools/stub-allow/dropped.allow` with a reason of `dropped-reasons.txt`, and
 `stub_audit.py check` fails on a drop with no line (a new one) and on a line nothing drops any more (the list only
-shrinks). `stub_audit.py dropped` prints what the registry drops now. The reasons come from a measurement, not a guess:
-for each dropped file the replacement was compared with the release's file (share of the release's lines present in the
+shrinks). `stub_audit.py dropped` prints what the registry drops now.
+For each dropped file the replacement was compared with the release's file (share of the release's lines present in the
 replacement, or an `#include` of the release's file):
 
 | reason | meaning | lines |
@@ -142,29 +125,6 @@ The list per component is in `stub-audit-replaced-sources.md`.
   built for arm64 or x64 yet or that the provider does not export yet (typeinfo names `_ZTI*`). Each line goes when the
   provider exports the name; the lists were made from a bulk build in which every image component reached an image on
   both arches (1829 of 1834; the other 5 are resource-only), so a new component that links brings its stubs as new ones.
-
-## Plans (assessed 2026-11-04, nothing started)
-
-* **hbcore (kind 4 and 3, 5697 GAP ordinals).** The real Orbit source is in the 2010 release (`oss.FCL.sf.mw.hb`: hbcore 349 .cpp / ~178k
-  lines, hbwidgets 115 / 80k, hbinput, hbutils, hbfeedback, hbplugins, hbservers). It needs Qt (`core gui svg network xml`, OpenVG);
-  the registry already has the real build (`components_s4.py`, `PHOREPOC_S4=1`, Qt 4.7 or Qt 4.8 with `PHOREPOC_QT48=1`) and the frozen
-  `.def` is wired into the null. 51 mmps import it (SysAp, loghandling, hsappkeyplugin, phone client/server, startup, appinstall UIs).
-  Plan: build the Qt 4.8 + Orbit chain, replace the null mmp with the real one, re-run the audit. Not small: Qt 4.8 in the ROM, the
-  theme server and resources, and the 51 importers then run real Orbit code (days).
-* **R1 M3G (`hitchcock`, 38 names).** No `m3g*.h` or engine source in any release tree; only the Java glue (`javauis/m3g_qt`). Callers:
-  hitchcock's `huim3gmesh.cpp`, `alfm3gmesh.cpp`, mesh visuals and the VG10 surface setup; nothing else uses it and the shipped apps
-  load no meshes. API used: loader (`m3gCreateLoader`, `m3gDecodeData`), reference counting, scene graph (World/Group/Camera/Mesh/
-  SkinnedMesh/MorphingMesh), Appearance/CompositingMode/PolygonMode, Background, transforms, animation. Plan: write `m3gcore` (Phorepoc's,
-  AGPL-3.0-only): object model + `.m3g` decoder + transforms + animation (~2k lines for the 38 names), rendering through the existing VG
-  surface later.
-* **R3 JRT registry client.** The real client is in the release (`oss.FCL.sf.app.JRT/javamanager/javaregistry/client`, 9 files, 2337 lines,
-  API headers in `jrt_plat/java_registry_api`); the tree's `java_stubs` copy only leaves `KErrNotSupported`. It needs `javastorage`,
-  `javafileutils`, `javasecurity`, `javasizehelperclient`, all in the tree, built from hand-written mmps (the release's are qmake `.pro`).
-  About 5 small components, ~a day; a phone with no Java apps answers an empty registry (verify in `javaregistry.cpp`).
-* **Kind 5 work list (D10-D16):** retire the null ALF / surfaceupdateclient variants (sgresource: done) (make the `*_real` / `*_nga` the
-  only ones; touches the ROM-args scripts of every board); real C32 on ARM (D11, wants a phone run); the SAT menu handler (D12) needs the
-  SAT server running without a SIM, which is the same real "no modem" adaptation as D13 (licensee TSY / simatktsy).
-* **R10 rcse:** the real engine is in `sf.app.iptelephony/richcallsettingsengine/rcse2`; still held (SIP framework, CenRep, boot test).
 
 ## Parts that are loaded by name
 
