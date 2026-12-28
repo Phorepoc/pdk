@@ -144,6 +144,7 @@ D1 hitchcock huicanvaswspainter.cpp
 D1 hitchcock huidisplay.cpp
 D1 hitchcock huienv.cpp
 D1 hitchcock huifxeffectparser.cpp
+D1 hitchcock huifxvisuallayer.cpp
 D1 hitchcock huirosterimpl.cpp
 D1 hnmetadatamodel hnsimplecondition.cpp
 D1 hnmetadatamodel hnxmlmodelprovider.cpp
@@ -289,6 +290,7 @@ D1 wserv_nga groupwin.cpp
 D1 wserv_nga inifile.cpp
 D1 wserv_nga pointer.cpp
 D1 wserv_nga redrawmsgwindow.cpp
+D1 wserv_nga rootwin.cpp
 D1 wserv_nga scrdev.cpp
 D1 wserv_nga screen.cpp
 D1 wserv_nga walkwindowtree.cpp
