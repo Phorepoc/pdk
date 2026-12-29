@@ -380,3 +380,4 @@ D1 aknnotify aknsignalnotify.cpp
 D1 avkon aknindicatorpopupcontent.cpp
 D1 avkon aknsignal.cpp
 D1 wlmserversrv core_operation_get_available_iaps.cpp
+D1 avkon aknlayoutconfig.cpp
