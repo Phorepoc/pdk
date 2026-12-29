@@ -182,5 +182,4 @@ R3 mcsmenuhandler.dll _ZNK4Java13CJavaRegistry14RegistryEntryLERK4TUid
 R3 mcsmenuhandler.dll _ZNK4Java18CJavaRegistryEntry3UidEv
 R3 mcsmenuhandler.dll _ZNK4Java18CJavaRegistryEntry4TypeEv
 R3 mcsmenuhandler.dll _ZNK4Java29CJavaRegistryApplicationEntry13PackageEntryLEv
-R64 mulcoverflowwidget.dll fabs
 R8 wlmserversrv.dll _ZN11CWlanHwInit4NewLEv
