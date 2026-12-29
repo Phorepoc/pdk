@@ -556,9 +556,11 @@ def _tabler_style(dst: str, stem: str) -> None:
         svg = re.sub(r"<svg[^>]*>", '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
                      % ((STAT_BOX,) * 4), svg, count=1)
     elif "currentColor" in svg and stem.startswith("qgn_indi_signal_") and ART_ALIASES.get(stem, "").startswith("signal-"):
-        # the letters G / E / 3G / H cover the middle of the 24 grid only: the 14 units around them fill the small place beside the bars
-        svg = svgnorm.normalize(svg.replace("currentColor", "#000000"), (-5.0, -5.0))
-        svg = re.sub(r'width="24"\s+height="24"\s+viewBox="0 0 24 24"', 'width="14" height="14" viewBox="0 0 14 14"', svg, count=1)
+        # the letters G / E / 3G / H cover the middle of the 24 grid only: the 14 units around them fill the small place beside the bars.
+        # A digit and a letter are 13 units wide (5..18) and get 15 units: the place can begin a pixel left of the display's edge
+        box, at = (15, (-4.0, -4.5)) if ART_ALIASES[stem][-2].isdigit() else (14, (-5.0, -5.0))
+        svg = svgnorm.normalize(svg.replace("currentColor", "#000000"), at)
+        svg = re.sub(r'width="24"\s+height="24"\s+viewBox="0 0 24 24"', 'width="%d" height="%d" viewBox="0 0 %d %d"' % ((box,) * 4), svg, count=1)
     elif "currentColor" in svg:
         svg = svg.replace("currentColor", LINE_COLOUR if stem in LINE_ALIASES else "#000000")
         # the NVG encoder drops a path with an arc: Tabler's rounded corners are all arcs
