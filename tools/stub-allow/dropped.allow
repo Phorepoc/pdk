@@ -370,3 +370,7 @@ D1 x509 x509cert.cpp
 D1 taskswitcher tsfastswaparea.cpp
 D1 taskswitcher tsfastswapgrid.cpp
 D1 tsfswengine tsfswengine.cpp
+D1 avkon aknsignaldataobserver.cpp
+D1 avkon aknsignalicon.cpp
+D1 avkon aknskinnableclock.cpp
+D1 backend udirectorydesc.cpp
