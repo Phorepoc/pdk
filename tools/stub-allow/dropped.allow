@@ -374,3 +374,9 @@ D1 avkon aknsignaldataobserver.cpp
 D1 avkon aknsignalicon.cpp
 D1 avkon aknskinnableclock.cpp
 D1 backend udirectorydesc.cpp
+D1 fbscli pile.cpp
+D1 fbscli_sop64 pile.cpp
+D1 aknnotify aknsignalnotify.cpp
+D1 avkon aknindicatorpopupcontent.cpp
+D1 avkon aknsignal.cpp
+D1 wlmserversrv core_operation_get_available_iaps.cpp
