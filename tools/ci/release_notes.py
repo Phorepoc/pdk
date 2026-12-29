@@ -28,6 +28,7 @@ TYPES = [  # (heading, types) in the order they are shown
     ("Other changes", None),  # everything else (docs, chore, ci, build, refactor, test, style, revert, untyped)
 ]
 SUBJECT = re.compile(r"^(?P<type>[a-zA-Z]+)(?:\((?P<scope>[^)]*)\))?(?P<bang>!)?:\s*(?P<text>.*)$")
+BODY_MAX = 120000  # GitHub takes 125000 characters for the text of a release
 COMPARE_MAX = 250  # the compare API returns at most 250 commits; past that the list says how many were left out
 
 
@@ -80,7 +81,8 @@ def classify(message):
     return m.group("type").lower(), text, breaking
 
 
-def section(owner, name, old, new):
+def section(owner, name, old, new, most=None):
+    """the changes of one repository; most = how many of the newest commits are listed (None: all)."""
     out = ["### %s" % name, ""]
     try:
         commits, status, total = commits_between(owner, name, old, new)
@@ -91,6 +93,8 @@ def section(owner, name, old, new):
     if status == "diverged":
         out += ["The new commit is not a descendant of the old one (%s -> %s); the commits on the new side:" %
                 (old[:9], new[:9]), ""]
+    if most is not None and len(commits) > most:
+        commits = commits[len(commits) - most:]
     groups = {h: [] for h, _ in TYPES}
     breaking = []
     for sha, message in commits:
@@ -113,7 +117,7 @@ def section(owner, name, old, new):
     return out
 
 
-def notes(repo, version, pins, extra=""):
+def notes(repo, version, pins, extra="", most=None):
     owner = repo.split("/")[0]
     # the board's own text (how to run the images): first, before the list of changes
     out = ([extra.strip(), ""] if extra.strip() else []) + ["## What changed", ""]
@@ -134,7 +138,7 @@ def notes(repo, version, pins, extra=""):
         if not (changed or added or dropped):
             out += ["Built from the same commits as %s." % prev, ""]
         for r in changed:
-            out += section(owner, r, old_pins[r], pins[r])
+            out += section(owner, r, old_pins[r], pins[r], most)
         for r in added:
             out += ["### %s" % r, "", "New in this release (at %s)." % pins[r][:9], ""]
         for r in dropped:
@@ -160,6 +164,10 @@ def main():
         with open(a.extra, encoding="utf-8") as f:
             extra = f.read()
     text = notes(a.repo, a.version, pins, extra)
+    for most in (200, 100, 50, 25, 10, 0):  # GitHub refuses a longer text, after the whole build
+        if len(text) <= BODY_MAX:
+            break
+        text = notes(a.repo, a.version, pins, extra, most)
     if a.out:
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
