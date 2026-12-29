@@ -14,6 +14,7 @@ sidecar (the core images built by other emitters) gets its I line only. Exit 0 e
 import argparse
 import glob
 import os
+import struct
 import subprocess
 import sys
 
@@ -45,6 +46,32 @@ def functions(nm, elf):
             except ValueError:
                 pass
     return res
+
+
+def code_and_data(sym):
+    """The code and data size in the header of the image a sidecar <image>.sym belongs to; None = no such image."""
+    try:
+        with open(sym[:-4], "rb") as f:
+            h = f.read(0x38)
+    except OSError:
+        return None
+    return sum(struct.unpack_from("<II", h, 0x30)) if len(h) == 0x38 and h[16:20] == b"EPOC" else None
+
+
+def pick_variant(name, size, sides):
+    """The sidecar for a ROM file of this name and size. Some libraries are built in variants (ws32.dll and ws32_nga.dll) and one of them is
+    in the ROM under the plain name: it is the one whose code and data make up the size there."""
+    stem, ext = os.path.splitext(name)
+    own = sides.get(name)
+    more = [f for n, f in sides.items() if n.startswith(stem + "_") and n.endswith(ext)]
+    if not more:
+        return own
+    fits = []
+    for f in ([own] if own else []) + more:
+        cd = code_and_data(f)
+        if cd is not None and abs(size - cd) <= 32:  # (the sections are aligned)
+            fits.append((abs(size - cd), len(fits), f))
+    return min(fits)[2] if fits else own
 
 
 def kernel_elf(build):
@@ -111,7 +138,7 @@ def main():
                 src = g[3].strip() if len(g) > 3 else ""
                 side = here(a.build, src) + ".sym" if src and not src.startswith("0x") else ""
                 if not side or not os.path.exists(side):
-                    side = sides.get(name.lower()) or sides.get(name.lower().replace(".dll", "_x32.dll").replace(".exe", "_x32.exe"))
+                    side = pick_variant(name.lower(), size, sides) or sides.get(name.lower().replace(".dll", "_x32.dll").replace(".exe", "_x32.exe"))
                 if not side:
                     continue
                 elf, base = open(side).read().split()[:2]
