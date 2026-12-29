@@ -810,7 +810,8 @@ def build(key: str, rsc_only: bool = False) -> int:
             if os.path.isfile(a):
                 arm_ar.append(a)
             elif sl.rsplit(".", 1)[0] in C.COMPONENTS:
-                print(f"  ! STATICLIBRARY {sl}: {_rel_build(a)} not built")
+                # (its functions would become link stubs: an image that builds and fails on the device)
+                raise SystemExit(f"LINK FAIL STATICLIBRARY {sl}: {_rel_build(a)} not built (build {sl.rsplit('.', 1)[0]} first)")
         if arm_ar:
             archives = ["-Wl,--start-group", *arm_ar, "-Wl,--end-group", *archives]
         # `link_wrap`: ld --wrap=<name> for each (references go to __wrap_<name>, the image's own replacement; its
@@ -1073,6 +1074,18 @@ def deps_of(k: str) -> list[str]:
     return [lib.rsplit(".", 1)[0].lower() for lib in C.COMPONENTS[k].get("libs", []) + m.libs + m.staticlibs]
 
 
+def libs_first(keys: list[str]) -> list[str]:
+    """keys with the static libraries (mmp TARGETTYPE lib) in front, else in the order given. A library links nothing itself, and
+    an image linked before its library exists cannot be right."""
+    def is_lib(k):
+        try:
+            return MMP.parse(os.path.join(MMP.BASE, C.COMPONENTS[k]["mmp"])).targettype == "lib"
+        except (Exception, SystemExit):     # noqa: BLE001 -- unreadable: its build reports it
+            return False
+    libs = {k for k in keys if is_lib(k)}
+    return [k for k in keys if k in libs] + [k for k in keys if k not in libs]
+
+
 def _build_captured(k: str):
     import contextlib
     import io
@@ -1142,6 +1155,7 @@ def main() -> int:
             if args == ["--all"] else args)
     if args == ["--all"] and not rsc_only:
         prune_gated(C.COMPONENTS, [IMG_DIR], keys)
+        keys = libs_first(keys)
     if shard:
         keys = keys[shard[0]::shard[1]]
         print(f"shard {shard[0]}/{shard[1]}: {len(keys)} components")
