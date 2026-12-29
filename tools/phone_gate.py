@@ -19,34 +19,48 @@ Checks:
 Exit 0 = PASS, 1 = FAIL (each failed check printed), 2 = PhoneLab unreachable.
 """
 import argparse
+import http.client
 import json
 import os
 import re
 import sys
 import time
 import urllib.parse
-import urllib.request
 
 
 class Lab:
+    """PhoneLab's REST API. http.client and not urllib: urllib asks for "Connection: close", and a filter between two programs of one
+    computer (a virus scanner, an ad blocker) can cut such an answer short."""
+
     def __init__(self, api, dev):
-        self.api, self.dev = api.rstrip('/'), dev
+        self.url, self.dev = urllib.parse.urlsplit(api.rstrip('/')), dev
+
+    def ask(self, method, path, body=None, timeout=60):
+        c = http.client.HTTPConnection(self.url.hostname, self.url.port or 80, timeout=timeout)
+        try:
+            c.request(method, '%s/api/devices/%s%s' % (self.url.path, self.dev, path), body,
+                      {'Content-Type': 'application/json'} if body is not None else {})
+            r = c.getresponse()
+            return r.status, r.read()
+        finally:
+            c.close()
 
     def get(self, path, **q):
-        url = '%s/api/devices/%s' % (self.api, self.dev) + ('/' + path if path else '')
-        if q:
-            url += '?' + urllib.parse.urlencode(q)
-        with urllib.request.urlopen(url, timeout=60) as r:
-            return json.loads(r.read())
+        path = ('/' + path if path else '') + ('?' + urllib.parse.urlencode(q) if q else '')
+        for left in range(4, -1, -1):  # reading changes nothing: a lost connection is tried again
+            try:
+                status, body = self.ask('GET', path)
+                break
+            except (OSError, http.client.HTTPException):
+                if not left:
+                    raise
+                time.sleep(0.5)
+        if status >= 400:
+            raise OSError('HTTP %d for %s' % (status, path))
+        return json.loads(body)
 
-    def op(self, name, **args):
-        req = urllib.request.Request('%s/api/devices/%s/ops/%s' % (self.api, self.dev, name),
-                                     data=json.dumps(args).encode(), headers={'Content-Type': 'application/json'})
-        try:
-            with urllib.request.urlopen(req, timeout=300) as r:
-                return json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            return json.loads(e.read() or b'{}')
+    def op(self, name, **args):  # (once only: a lost connection does not say whether it ran)
+        return json.loads(self.ask('POST', '/ops/' + name, json.dumps(args).encode(), 300)[1] or b'{}')
 
     def lines(self, after=0, any_=None, limit=2000):
         q = {'boot': 'current', 'limit': limit}
@@ -83,10 +97,10 @@ def main():
 
     # 1. provenance: the newest push, and whether this boot came after it
     # (page back through the op history: a long test session -- taps, keys, file transfers -- puts the push itself far
-    # behind the newest page; bounded at 50 pages)
+    # behind the newest page; bounded at 250 pages)
     pushes, before = [], None
-    for _ in range(50):
-        page = lab.get('history', limit=2000, **({'before': before} if before else {}))
+    for _ in range(250):
+        page = lab.get('history', limit=200, **({'before': before} if before else {}))
         page = page.get('items', page) if isinstance(page, dict) else page
         if not page:
             break
