@@ -14,6 +14,10 @@ from __future__ import annotations
 import os
 import threading
 
+# A compiler stops at the first header it misses, so one round of `missing` answers one name of a chain of includes: repeat while
+# it finds a new one. Where casefix's links lead nowhere (a tree built in a container, used outside it) every name comes this way.
+ROUNDS = 200
+
 _CASEFIX_NAMES: dict = {}
 _SHIMS: dict = {}
 
@@ -106,9 +110,13 @@ def _ci_resolve(base: str, rel: str):
     return p if os.path.isfile(p) else None
 
 
+_ANSWERED: set = set()
+
+
 def missing(stderr: str, src: str, flags: list[str], shim: str, base: str) -> bool:
     """Symlink every 'fatal error: X: No such file' that a case-insensitive, slash-agnostic lookup
-    finds in the include path into the shim under the exact name requested. True if any was made."""
+    finds in the include path into the shim under the exact name requested. True if there is a new one: a name that is
+    still missing after its link was made does not count again."""
     import re as _re
     made = False
     for m in _re.finditer(r"^(.*?):\d+:\d+: fatal error: (.+?): (?:No such file or directory|Invalid argument)",
@@ -124,6 +132,8 @@ def missing(stderr: str, src: str, flags: list[str], shim: str, base: str) -> bo
                 dirs.append(f[7:])
             elif f.startswith("-I") and len(f) > 2:
                 dirs.append(f[2:])
+        if (src, shim, req) in _ANSWERED:
+            continue
         rel = req.replace("\\", "/")
         hit = next((h for h in (_ci_resolve(os.path.join(base, d), rel) for d in dirs) if h), None)
         if not hit:
@@ -134,5 +144,6 @@ def missing(stderr: str, src: str, flags: list[str], shim: str, base: str) -> bo
             os.symlink(hit, link)
         except FileExistsError:
             pass
+        _ANSWERED.add((src, shim, req))
         made = True
     return made

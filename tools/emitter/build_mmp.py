@@ -160,7 +160,7 @@ def _compile_one(src, obj, flags, env):
     r = cc()
     # an include casefix has no link for (a Windows path, ..\debuglog\DEBUGLOG.H): resolve it case-insensitively
     # against this compile's include path, link it into the shim and try again (case_shim.py, as the x86 builder)
-    for _ in range(4):
+    for _ in range(CS.ROUNDS):
         if r.returncode == 0 or os.name == "nt" or not CS.missing(r.stderr, src, flags, shim, PDK):
             break
         if "-I" + shim not in xc:
@@ -406,7 +406,7 @@ def build_resources(key: str, m, rom: str) -> int:
         # an include spelled otherwise than the file (webkitutils: "ToolBar.rssi" = data/toolbar.rssi): resolve it
         # case-insensitively, link it into a shim ahead of the include path and compile again (case_shim.py)
         shim = os.path.join("/tmp/caseshim-rsc", hashlib.sha1(rss.encode()).hexdigest()[:12])
-        for _ in range(4):
+        for _ in range(CS.ROUNDS):
             if ok or os.name == "nt" or not CS.missing(log.removeprefix("cpp: "), rss, [f"-I{d}" for d in incs], shim, PDK):
                 break
             ok, log = rsc.compile_rss(rss, out, rsg, incs=[shim] + incs, uids=b["uids"],

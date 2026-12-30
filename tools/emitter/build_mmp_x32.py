@@ -594,7 +594,7 @@ def cast_census(src: str, flags: list[str]) -> None:
     shim = os.path.join(CASESHIM, hashlib.sha1(" ".join(flags).encode()).hexdigest()[:12])
     if local_case_shim(src, flags, shim):
         cmd[1:1] = ["-I", shim]
-    for _ in range(5):
+    for _ in range(CS.ROUNDS):
         r = run(cmd, cwd=BUILD)
         if r.returncode == 0 or not case_shim(r.stderr, src, flags, shim):
             break
@@ -631,7 +631,7 @@ def compile_one(src: str, obj: str, flags: list[str]) -> tuple[str, int, str]:
     if local_case_shim(src, flags, shim):
         cmd = cmd[:1] + ["-I", shim] + cmd[1:]
     r = run(cmd, cwd=BUILD)
-    for _ in range(4):
+    for _ in range(CS.ROUNDS):
         if r.returncode == 0:
             break
         if not case_shim(r.stderr, src, flags, shim):
