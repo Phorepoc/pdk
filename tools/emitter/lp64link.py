@@ -108,6 +108,12 @@ def _syms(B, elf: str, mode: str) -> set[str]:
     return names
 
 
+def _weak_undefined(B, elf: str) -> set[str]:
+    """The names the image only refers to weakly: without a provider their address is 0, and the code asks for that."""
+    return {p[-1] for p in (l.split() for l in _run([_tool(B, "nm"), "-D", "--undefined-only", elf]).stdout.splitlines())
+            if len(p) == 2 and p[0] in "wv"}
+
+
 def _twins(B) -> dict:
     """{component: its shipped twin} -- a registry entry with rom_as="<x>.dll" is staged in the ROM under component x's
     name (ws32_nga for ws32 in an NGA ROM, alfdecoderserverclient_real for the null alfdecoderserverclient)."""
@@ -361,6 +367,13 @@ def link(B, key, comp, m, rom, work, objs, archives, uid2, uid3, flags, rt_flags
     # name matches; its vptr is the real __class_type_info vtable (euser's export), since dynamic_cast walks through it.
     ti = [n for n in und if n.startswith("_ZTI")]
     und = [n for n in und if not n.startswith("_ZTI")]
+    # a weak name nobody provides is 0 (libstdc++'s transactional memory helpers), never a stub: "is it there?" would be answered yes
+    weak = _weak_undefined(B, elf).intersection(und) if _x86(B) else set()
+    if weak:
+        print(f"  {len(weak)} weak names without a provider: 0")
+        und = [n for n in und if n not in weak]
+        base.append("-Wl,-z,nodynamic-undefined-weak")
+        ld([])
     extra = []
     if ti:
         ctvt = "_ZTVN10__cxxabiv117__class_type_infoE"
