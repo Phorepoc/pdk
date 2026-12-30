@@ -163,6 +163,7 @@ D1 libc getaddrinfo.c
 D1 libc getenv.c
 D1 libc getnameinfo.c
 D1 libc recvmsg.c
+D1 libc refill.c
 D1 libc sendmsg.c
 D4 libc jmp_marm.cia
 D1 libc ualloc.cpp
