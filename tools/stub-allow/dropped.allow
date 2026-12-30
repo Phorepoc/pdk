@@ -385,3 +385,4 @@ D1 wlmserversrv core_operation_get_available_iaps.cpp
 D1 avkon aknlayoutconfig.cpp
 D1 pseudovg pseodovgrendererimpl.cpp
 D1 scdv fastblend.cpp
+D1 econswserv econswserv.cpp
