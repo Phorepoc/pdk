@@ -388,3 +388,6 @@ D1 scdv fastblend.cpp
 D1 econswserv econswserv.cpp
 D1 logwrap logevent.cpp
 D1 logserv logadd.cpp
+D1 peninputlayoutcontrol peninputlayoutcontrolgroup.cpp
+D1 scdv bmdraw1.cpp
+D1 libwfc owfimage.c
