@@ -302,6 +302,8 @@ D1 wsstdplugin_nga rendertarget.cpp
 D1 akncapserver aknkeyfilter.cpp
 D1 aknicon akniconsrvutils.cpp
 D1 avkon akndef.cpp
+D1 sislauncherserver sislauncherserver.cpp
+D1 sislauncherserver sislaunchersession.cpp
 D1 sisregistryserver sisregistrycache.cpp
 # patched copies (D1): about 90%, efat32 sl_vfat 97%, filemanager 99% the release's lines
 D1 about aboutcontainer.cpp
