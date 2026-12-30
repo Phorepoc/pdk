@@ -391,3 +391,4 @@ D1 logserv logadd.cpp
 D1 peninputlayoutcontrol peninputlayoutcontrolgroup.cpp
 D1 scdv bmdraw1.cpp
 D1 libwfc owfimage.c
+D1 logcli logtype.cpp
