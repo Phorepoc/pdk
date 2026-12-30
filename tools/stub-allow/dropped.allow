@@ -386,3 +386,5 @@ D1 avkon aknlayoutconfig.cpp
 D1 pseudovg pseodovgrendererimpl.cpp
 D1 scdv fastblend.cpp
 D1 econswserv econswserv.cpp
+D1 logwrap logevent.cpp
+D1 logserv logadd.cpp
