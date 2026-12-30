@@ -243,6 +243,86 @@ class Elf32:
         return out
 
 
+def eh_frame_pointers(code: bytes, base: int, start: int) -> list[int]:
+    """Addresses of the absolute pointers in an .eh_frame that lies in the code segment at `start` (up to its zero word).
+
+    A linker that rewrites .eh_frame (ld.lld always does) writes no --emit-relocs entries for it. What the table refers to
+    by distance needs none, but the C++ handler (personality) and the exception data of each function are absolute 32-bit
+    words in x32 code: without a relocation the unwinder calls the handler at its link address.
+    """
+    def uleb(o):
+        v = shift = 0
+        while True:
+            b = code[o]
+            v |= (b & 0x7F) << shift
+            shift += 7
+            o += 1
+            if not b & 0x80:
+                return v, o
+
+    def size(enc, what):
+        n = {0x0: 4, 0x2: 2, 0x3: 4, 0x4: 8, 0xA: 2, 0xB: 4, 0xC: 8}.get(enc & 0x0F)
+        if n is None:
+            raise NotImplementedError(f".eh_frame: {what} in encoding 0x{enc:02X}")
+        return n
+
+    def absolute(enc, o, what):
+        """Notes the word at `o` when it is an absolute, non-null pointer."""
+        if enc == 0xFF:
+            return
+        if enc & 0x70 == 0:
+            if size(enc, what) != 4:
+                raise NotImplementedError(f".eh_frame: absolute {what} of {size(enc, what)} bytes")
+            if struct.unpack_from("<I", code, o)[0]:
+                out.append(base + o)
+
+    out, cies = [], {}
+    o = start - base
+    while o + 4 <= len(code):
+        length = struct.unpack_from("<I", code, o)[0]
+        if length == 0:
+            return out
+        end, q = o + 4 + length, o + 4
+        if length == 0xFFFFFFFF or end > len(code):
+            break
+        ref = struct.unpack_from("<I", code, q)[0]
+        if ref == 0:                                    # a CIE: how its functions' pointers are written
+            version = code[q + 4]
+            z = code.index(b"\0", q + 5)
+            aug = code[q + 5:z].decode("latin1")
+            _, r = uleb(z + 1)                          # code alignment
+            _, r = uleb(r)                              # data alignment (only its length matters)
+            r = r + 1 if version == 1 else uleb(r)[1]   # return address register
+            enc_pc, enc_lsda = 0x00, 0xFF
+            if aug[:1] == "z":
+                _, r = uleb(r)
+                for c in aug[1:]:
+                    if c == "R":
+                        enc_pc = code[r]
+                        r += 1
+                    elif c == "L":
+                        enc_lsda = code[r]
+                        r += 1
+                    elif c == "P":
+                        absolute(code[r], r + 1, "handler")
+                        r += 1 + size(code[r], "handler")
+                    elif c not in "SB":
+                        raise NotImplementedError(f".eh_frame: augmentation {aug!r}")
+            elif aug:
+                raise NotImplementedError(f".eh_frame: augmentation {aug!r}")
+            cies[o] = (enc_pc, enc_lsda, aug[:1] == "z")
+        else:                                           # an FDE: its function, its exception data
+            enc_pc, enc_lsda, sized = cies[q - ref]
+            absolute(enc_pc, q + 4, "function start")
+            r = q + 4 + 2 * size(enc_pc, "function start")
+            if sized:
+                n, r = uleb(r)
+                if n:
+                    absolute(enc_lsda, r, "exception data")
+        o = end
+    raise ValueError(".eh_frame does not end in a zero word")
+
+
 def extract(blob: bytes, data_imports=frozenset()) -> Extracted:
     """Turn a linked ELF into an E32-ready Extracted view.
 
@@ -389,6 +469,14 @@ def extract(blob: bytes, data_imports=frozenset()) -> Extracted:
             # the same way. Fall back to the stored word only if S is 0.
             s_val = elf.symbols[r.sym].value if r.sym < len(elf.symbols) else 0
             type_map[off] = classify(s_val or stored)
+
+    if elf.e_machine != EM_ARM and "__eh_frame_start" in ext.symbols:      # x32_dll_eh.ld, x32_exe_eh.ld
+        known = set(ext.code_relocs)
+        for at in eh_frame_pointers(ext.code, code_base, ext.symbols["__eh_frame_start"]):
+            off = at - code_base
+            if off not in known:
+                ext.code_relocs.append(off)
+                ext.code_reloc_types[off] = classify(struct.unpack_from("<I", ext.code, off)[0])
 
     # A writable segment whose alignment (a page-aligned .bss: jsc) exceeds its start's offset: the loader places data at a
     # page-aligned run address, so every address in it moves by a multiple of the page. Start the segment at the aligned-down
