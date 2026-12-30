@@ -81,6 +81,7 @@ D1 backend fdesc.cpp
 D1 backend ftable.cpp
 D1 backend handlefms.cpp
 D1 backend handlenms.cpp
+D1 backend handlepms.cpp
 D1 backend upipedesc.cpp
 D1 backend uredirdesc.cpp
 D1 backend usocket.cpp
