@@ -587,10 +587,14 @@ def cast_census(src: str, flags: list[str]) -> None:
     """An address put into a TInt is cut to 32 bits on a 64-bit build: -fpermissive turns the compiler's error into a
     warning and -w hides it (the MP3 controller handed its codec half an address, every MP3 file ended with an error).
     Re-run each TU syntax-only and append every such cast, and every cast of a smaller integer back to an address, to
-    the report. Many are harmless (keys, trace output): to be read by hand. Opt-in (LP64_CAST_CENSUS=<file>)."""
+    the report. Many are harmless (keys, trace output): to be read by hand. Opt-in (LP64_CAST_CENSUS=<file>).
+    phe_recast.h: GCC never warns about reinterpret_cast, so it becomes a function with a C cast in it (the home screen's
+    soft keys ignored every touch on 64 bit)."""
     cmd = [CC, *[f for f in flags if f != "-w"], "-fsyntax-only", "-Wno-all", "-Wint-to-pointer-cast", src]
     if src.endswith(".c"):
         cmd.insert(-1, "-Wpointer-to-int-cast")
+    else:
+        cmd[-1:-1] = ["-include", os.path.join(os.path.dirname(os.path.abspath(__file__)), "phe_recast.h")]
     shim = os.path.join(CASESHIM, hashlib.sha1(" ".join(flags).encode()).hexdigest()[:12])
     if local_case_shim(src, flags, shim):
         cmd[1:1] = ["-I", shim]
@@ -600,8 +604,13 @@ def cast_census(src: str, flags: list[str]) -> None:
             break
         if shim not in cmd:
             cmd[1:1] = ["-I", shim]
-    hits = [l for l in (r.stdout + r.stderr).splitlines() if "loses precision" in l or "int-to-pointer-cast]" in l
-            or "pointer-to-int-cast]" in l]
+    hits, at = [], ""
+    for l in (r.stdout + r.stderr).splitlines():
+        if "required from here" in l:
+            at = l.split(" required from here")[0].strip()
+        elif "loses precision" in l or "int-to-pointer-cast]" in l or "pointer-to-int-cast]" in l:
+            hits.append(f"{at} warning: reinterpret_cast to pointer from integer of different size" if "phe_recast.h" in l
+                        else l)
     if r.returncode:
         hits.append(f"NOT CHECKED {src}")
     if hits:
