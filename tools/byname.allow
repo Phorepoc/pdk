@@ -10,16 +10,12 @@
 #reason core      in the ROM, but the image recipe adds it itself, outside the list the audit reads
 #reason text      a word in a text or a pattern, nothing that is loaded
 
-# parser of business cards and calendar entries that arrive as a message
-gfp.dll open
 # sending a file that carries usage rights from one program to another
 ftokenserver.exe open
 # rights of scripts
 rtsecmgrserver.exe open
-sortutilimpl.dll open
 keyeventfw.dll open
 commonuimpengineapiloader.dll open
-crpkcs12.dll open
 secsettingsserver.exe open
 securityobserver.exe open
 simstatus.dll open
