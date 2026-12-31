@@ -12,7 +12,8 @@ would otherwise be found one boot failure at a time (wsficons.mif, 2000cf30.spd)
 For every .iby that ships >= 1 binary already in <args file>, each data entry absent from the ROM is looked up in the
 component's own package (by file name; a unique match, or the one under a data/ dir) and staged -- only SOURCE files:
 build outputs (.rsc/.mif/.mbm, binaries) come from the component builds, central repository files from
-tools/crml2cenrep.py.
+tools/crml2cenrep.py. Backup registrations (backup_registration.xml, one per private folder, many of one name in a
+package) are found by the package's bld.inf export for that ROM path.
 """
 from __future__ import annotations
 
@@ -136,6 +137,30 @@ def find_in_package(pkg: str, name: str) -> str | None:
     return data[0] if len(data) == 1 else None
 
 
+_pkg_exports: dict[str, dict[str, str]] = {}
+
+
+def find_export(pkg: str, dest: str) -> str | None:
+    """The source file a bld.inf of the package exports to this ROM path. Several files of one name in a package
+    (backup_registration.xml: one per private folder) can only be told apart this way."""
+    if pkg not in _pkg_exports:
+        if pkg not in _pkg_files:
+            find_in_package(pkg, "")
+        by_path = {os.path.normpath(p).lower(): p for hits in _pkg_files[pkg].values() for p in hits}
+        exports: dict[str, str] = {}
+        for inf in _pkg_files[pkg].get("bld.inf", []):
+            text = re.sub(r"/\*.*?\*/", "", open(inf, encoding="utf-8", errors="replace").read(), flags=re.S)
+            for raw in text.splitlines():
+                m = re.match(r'\s*"?([^\s"/:][^\s"]*|\.\.?/[^\s"]*)"?\s+"?(?:[/\\]?epoc32[/\\]data[/\\]z|z:)[/\\]([^\s"]+)', raw.split("//")[0], re.I)
+                if not m:
+                    continue
+                src = os.path.normpath(os.path.join(os.path.dirname(inf), m.group(1).replace("\\", "/"))).lower()
+                if src in by_path:
+                    exports.setdefault(norm(m.group(2)), by_path[src])
+        _pkg_exports[pkg] = exports
+    return _pkg_exports[pkg].get(dest)
+
+
 def main() -> None:
     args_file = sys.argv[1]
     rom = our_rom(args_file)
@@ -143,7 +168,7 @@ def main() -> None:
     staged: dict[str, str] = {}
     unresolved = 0
     for iby in walk((".iby",)):
-        if re.search(r"test", os.path.basename(iby), re.I):
+        if re.search(r"test", os.path.basename(iby), re.I) or "smoketest" in iby.lower():
             continue
         # a BOARD's recipe (baseport/<board>/...) is not ours: its drive map (estart.txt), media and HAL data belong to that
         # board -- syborg's estart.txt mapped x86's C: to an empty local drive (KErrCorrupt on C:)
@@ -153,18 +178,28 @@ def main() -> None:
             bins, data = iby_entries(open(iby, encoding="utf-8", errors="replace").read())
         except OSError:
             continue
-        if not any(b.split("\\")[-1] in rom_bins for b in bins):
+        shipped = any(b.split("\\")[-1] in rom_bins for b in bins)
+        # older recipes write System\Libs and System\Programs for sys\bin: read for their backup registrations only
+        shipped_old = any(d.startswith(("system\\libs\\", "system\\programs\\")) and d.split("\\")[-1] in rom_bins for d in data)
+        if not (shipped or shipped_old):
             continue
         for d in data:
             dest = d.split("|")[0]
-            if (dest in rom or dest in staged or any(n in dest for n in NOISE) or dest.endswith(BUILD_OUTPUTS)
-                    or dest.startswith("private\\10202be9\\") or dest.lower() == "sys\\data\\estart.txt"):
+            backup = dest.endswith("\\backup_registration.xml")
+            if not shipped and not backup:
                 continue
-            src = find_in_package(package_root(iby), dest.split("\\")[-1])
+            if (dest in rom or dest in staged or any(n in dest for n in NOISE) or dest.endswith(BUILD_OUTPUTS)
+                    or (dest.startswith("private\\10202be9\\") and not backup)
+                    or dest.lower() == "sys\\data\\estart.txt"):
+                continue
+            pkg = package_root(iby)
+            src = (backup and find_export(pkg, dest)) or find_in_package(pkg, dest.split("\\")[-1])
             if src:
                 staged[dest] = os.path.abspath(src).replace("\\", "/")
             else:
                 unresolved += 1
+                if os.environ.get("IBY_LIST"):
+                    print(f"# not found: {dest}   {os.path.relpath(iby, SYMBIAN)}", file=sys.stderr)
     for dest, src in sorted(staged.items()):
         print("--data")
         print(f"{dest}={src}")
