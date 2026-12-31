@@ -49,6 +49,7 @@ def main() -> int:
         img = P64.build(elf, ["-", "exported"], "entry", False, uid3=0x1234)
         h = P64.parse(img)
         assert h["sig"] == P64.P64_SIGNATURE and h["flags"] & P64.FLAG_LP64 and h["exp_cnt"] == 2, h
+        assert h["flags"] & (P64.FLAG_CPU[62] | P64.FLAG_CPU[183]) == P64.FLAG_CPU[62], h   # an x86-64 object, and only that
         assert P64.selfcheck(elf, img, ["-", "exported"]) > 0
         # an import by name: an ordinal import of lib.dll (one DLL reference)
         img = P64.build(elf_imp, ["exported"], "entry", False, imports=[("lib.dll", ["-", "imported"])])

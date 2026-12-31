@@ -6,6 +6,8 @@
 The header and blocks are e32image.py's; what the 64-bit image changes:
   * its own signature ("PH64"), so no 32-bit loader takes it for an E32Image; iCpuIdentifier = 0x2003 (the 64-bit
     image format; both 64-bit ports use it) and iFlags |= KImageLP64 (0x00008000, a bit free in f32image.h);
+  * iFlags also names the processor (0x00010000 = x86-64, 0x00020000 = AArch64, bits free in f32image.h): the loader
+    refuses an image that names the other one. An image with neither bit is from before them and is taken as it is;
   * relocations keep the 4 KB page block format, with two types: 0x4000 = 64-bit word + code delta, 0x5000 = 64-bit
     word + data delta. A 32-bit absolute relocation is refused: a pointer truncated to 32 bits;
   * the export directory sits inside the code section with 8-byte entries (link-time addresses), each relocated;
@@ -33,6 +35,7 @@ import e32image as e32  # noqa: E402
 
 CPU_ARMV8A64 = 0x2003
 FLAG_LP64 = 0x00008000
+FLAG_CPU = {62: 0x00010000, 183: 0x00020000}   # by e_machine: x86-64, AArch64
 RELOC_TEXT64 = 0x4000
 RELOC_DATA64 = 0x5000
 P64_SIGNATURE = 0x34364850   # "PH64" LE: its own signature, so no 32-bit loader takes it for an E32Image
@@ -272,7 +275,7 @@ def build(elf_path, exports=(), entry_sym=None, exe=False, uid2=0, uid3=0, impor
         hdr.heap_size_min, hdr.heap_size_max = heap
     if stack:
         hdr.stack_size = stack
-    hdr.flags = (FLAG_LP64 | e32.FLAG_IMPFMT_ELF | e32.FLAG_HDRFMT_V | (0 if exe else e32.FLAG_DLL))
+    hdr.flags = (FLAG_LP64 | FLAG_CPU[elf.machine] | e32.FLAG_IMPFMT_ELF | e32.FLAG_HDRFMT_V | (0 if exe else e32.FLAG_DLL))
     code_offset = (124 + 4 + 28 + 7) & ~7
     code_padded = bytes(code) + b"\0" * ((-len(code)) % 8)
     cursor = code_offset + len(code_padded)
