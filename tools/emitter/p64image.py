@@ -197,7 +197,7 @@ def build(elf_path, exports=(), entry_sym=None, exe=False, uid2=0, uid3=0, impor
             shndx, sval, name = elf.dynsym_value(symsec, si)
             if shndx == 0:
                 dll, ordn = ordinal[name]
-                a = add if typ == R_AARCH64_ABS64 else 0
+                a = (add if typ == R_AARCH64_ABS64 else 0) & 0xFFFFFFFFFFFFFFFF   # "symbol - 1": the loader adds modulo 2^64
                 if seg_of(off) == "code":
                     struct.pack_into("<Q", code, off - code_base, a)
                     site = off - code_base

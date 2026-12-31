@@ -17,6 +17,7 @@ import p64image as P64  # noqa: E402
 SRC = r"""
 #ifdef IMP
 extern int imported(int);
+char *before = (char *)&imported - 1;     /* an import with a negative addend */
 #else
 static int imported(int a) { return a; }
 #endif
@@ -54,6 +55,7 @@ def main() -> int:
         # an import by name: an ordinal import of lib.dll (one DLL reference)
         img = P64.build(elf_imp, ["exported"], "entry", False, imports=[("lib.dll", ["-", "imported"])])
         assert b"lib.dll" in img
+        assert b"\xff" * 8 in img            # its word holds the addend, the loader adds the address
         try:
             P64.build(elf_imp, [], "entry", False)
         except SystemExit as e:
