@@ -87,17 +87,27 @@ func (d *Driver) runCommand(ctx context.Context, l device.Link, line string) (st
 		return "", err
 	}
 	deadline := time.Now().Add(20 * time.Second)
+	all, from := "", 0
 	for time.Now().Before(deadline) {
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
 		case <-time.After(400 * time.Millisecond):
 		}
-		rr, _, err := d.execTty(ctx, l, "tty_read", device.Args{"id": id, "from": 0})
-		if err != nil {
-			return "", err
+		// one answer holds only a part of a long output: go on where the last one ended
+		for {
+			rr, _, err := d.execTty(ctx, l, "tty_read", device.Args{"id": id, "from": from})
+			if err != nil {
+				return "", err
+			}
+			part := rr.(map[string]any)
+			if part["text"].(string) == "" {
+				break
+			}
+			all += part["text"].(string)
+			from = int(part["next"].(uint32))
 		}
-		text := ansiCodes.ReplaceAllString(rr.(map[string]any)["text"].(string), "")
+		text := ansiCodes.ReplaceAllString(all, "")
 		b := strings.LastIndex(text, begin+"\n")
 		e := strings.LastIndex(text, end)
 		if b >= 0 && e > b {
