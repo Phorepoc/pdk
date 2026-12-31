@@ -17,6 +17,7 @@ package) are found by the package's bld.inf export for that ROM path.
 """
 from __future__ import annotations
 
+import filecmp
 import os
 import re
 import sys
@@ -132,6 +133,9 @@ def find_in_package(pkg: str, name: str) -> str | None:
         _pkg_files[pkg] = files
     hits = _pkg_files[pkg].get(name.lower(), [])
     if len(hits) == 1:
+        return hits[0]
+    # an installer stub that lies in two folders (those of Open C do) is one file when the copies are the same
+    if hits and name.lower().endswith("_stub.sis") and all(filecmp.cmp(hits[0], h, shallow=False) for h in hits[1:]):
         return hits[0]
     data = [h for h in hits if re.search(r"[\\/](data|rom|conf|config)[\\/]", h, re.I)]
     return data[0] if len(data) == 1 else None
