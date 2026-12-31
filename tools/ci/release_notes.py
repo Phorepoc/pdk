@@ -137,6 +137,8 @@ def notes(repo, version, pins, extra="", most=None):
         dropped = [r for r in old_pins if r not in pins]
         if not (changed or added or dropped):
             out += ["Built from the same commits as %s." % prev, ""]
+        # what the reader came for first: the released repository's own changes, then those of the parts it is built from
+        changed.sort(key=lambda r: r != repo.split("/")[-1])
         for r in changed:
             out += section(owner, r, old_pins[r], pins[r], most)
         for r in added:
