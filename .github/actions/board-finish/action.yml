@@ -144,8 +144,10 @@ runs:
         # context moved at 7.5 MB/s where a good run does 50). What reads a layer only copies /build out of a created
         # container (docker create <image> true; docker cp), which needs no base image. Inline, not a script of tools/:
         # this action runs from @main against the pdk checkout a lock file pins.
+        # Without build/mmpcache: its entries are valid for one checkout only (they hold time stamps), yet every build added
+        # its own and passed all of them on -- 2,005,504 of the 2,225,312 files of a core layer on 2026-12-31.
         SECONDS=0
-        tar -cf - build | docker import --change "LABEL org.opencontainers.image.source=https://github.com/${{ github.repository }}" - "$img:$pre$core" > /dev/null
+        tar --exclude=build/mmpcache -cf - build | docker import --change "LABEL org.opencontainers.image.source=https://github.com/${{ github.repository }}" - "$img:$pre$core" > /dev/null
         docker tag "$img:$pre$core" "$img:${pre}main"
         echo "layer image: $(du -sh build | cut -f1) in ${SECONDS}s"
         # the registry now and then refuses a push with "unknown blob" (2026-12-22: the board-pc layer, then core-arm64,
@@ -165,8 +167,8 @@ runs:
         img="ghcr.io/$OWNER/board-${{ inputs.board }}"
         pre="${{ inputs.layer_prefix }}"
         [ -f pdk/tools/ci/frontend_id.sh ] && sh pdk/tools/ci/frontend_id.sh > build/.compile-frontend || rm -f build/.compile-frontend
-        # one streamed pass, as the core layer above
-        tar -cf - build | docker import --change "LABEL org.opencontainers.image.source=https://github.com/${{ github.repository }}" - "$img:${pre}${{ github.sha }}" > /dev/null
+        # one streamed pass without mmpcache, as the core layer above
+        tar --exclude=build/mmpcache -cf - build | docker import --change "LABEL org.opencontainers.image.source=https://github.com/${{ github.repository }}" - "$img:${pre}${{ github.sha }}" > /dev/null
         docker tag "$img:${pre}${{ github.sha }}" "$img:${pre}main"
         echo "img=$img" >> "$GITHUB_OUTPUT"; echo "tags=${pre}${{ github.sha }} ${pre}main" >> "$GITHUB_OUTPUT"
 

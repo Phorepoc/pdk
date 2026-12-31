@@ -147,6 +147,10 @@ jobs:
           for c in $cands; do
             img="ghcr.io/$OWNER/$c"
             echo "trying $img"; SECONDS=0
+            # straight out of the download, written once; docker pull + docker cp are the second way
+            if bash pdk/tools/ci/layer_fetch.sh "$OWNER/${c%%:*}" "${c#*:}"; then
+              echo "unpacked in ${SECONDS}s"; echo "started from $img"; du -sh build; break
+            fi
             if docker pull "$img"; then
               echo "pulled in ${SECONDS}s"; SECONDS=0
               id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id"
@@ -228,7 +232,7 @@ jobs:
           img="ghcr.io/$OWNER/$RUN_IMAGE"
           df -h / ; du -sh build; SECONDS=0
           # one streamed pass (board-finish says why it is not docker build any more)
-          tar -cf - build | docker import - "$img" > /dev/null
+          tar --exclude=build/mmpcache -cf - build | docker import - "$img" > /dev/null
           echo "image built in ${SECONDS}s"; df -h /; SECONDS=0
           # three tries: the registry now and then refuses a push with "unknown blob"
           for n in 1 2 3; do docker push "$img" && break; echo "push failed (try $n)"; [ "$n" = 3 ] && exit 1; sleep 30; done

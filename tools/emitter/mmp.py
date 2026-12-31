@@ -354,8 +354,9 @@ def _stamp(f: str):
 
 def preprocess(path: str, extra_defs=(), markers: bool = False) -> str:
     """cpp over an mmp, cached on disk (a ROM build parses ~920 mmps twice; 1840 cpp processes cost ~5
-    min uncached). An entry is keyed by the mmp, the defines, the marker mode and this module's own source,
-    and is valid while every file cpp read (from the marker run's line markers) keeps its mtime + size.
+    min uncached). An entry is keyed by the mmp, the defines and the marker mode, and is valid while this module and
+    every file cpp read (from the marker run's line markers) keep their mtime + size. (The module's stamp was part of
+    the key: a new entry beside the old one after every change and every checkout, and nothing took the old ones away.)
     MMP_NOCACHE=1 bypasses it."""
     for _pk, _d in PACKAGE_MMP_DEFS.items():
         if _pk in path.replace("\\", "/") and not set(_d) <= set(extra_defs):
@@ -364,13 +365,13 @@ def preprocess(path: str, extra_defs=(), markers: bool = False) -> str:
         return _preprocess(path, extra_defs, markers)
     import hashlib
     import json
-    key = hashlib.sha1(json.dumps([os.path.abspath(path), list(extra_defs), markers,
-                                   _stamp(os.path.abspath(__file__)), CPP]).encode()).hexdigest()
+    key = hashlib.sha1(json.dumps([os.path.abspath(path), list(extra_defs), markers, CPP]).encode()).hexdigest()
+    module = _stamp(os.path.abspath(__file__))
     cfile = os.path.join(_CACHE_DIR, key[:2], key + ".json")
     try:
         with open(cfile, encoding="utf-8") as f:
             ent = json.load(f)
-        if all(_stamp(d) == s for d, s in ent["deps"]):
+        if ent["module"] == module and all(_stamp(d) == s for d, s in ent["deps"]):
             return ent["out"]
     except (OSError, ValueError, KeyError, TypeError):
         pass
@@ -386,7 +387,7 @@ def preprocess(path: str, extra_defs=(), markers: bool = False) -> str:
         os.makedirs(os.path.dirname(cfile), exist_ok=True)
         tmp = cfile + f".{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump({"path": path, "out": out, "deps": [[d, _stamp(d)] for d in sorted(deps)]}, f)
+            json.dump({"path": path, "module": module, "out": out, "deps": [[d, _stamp(d)] for d in sorted(deps)]}, f)
         os.replace(tmp, cfile)
     except OSError:
         pass

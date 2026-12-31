@@ -87,6 +87,11 @@ jobs:
           for tag in "${{ steps.setup.outputs.core }}" main; do
             img="ghcr.io/$OWNER/core-$PHOREPOC_ARCH:$tag"
             echo "trying $img"; SECONDS=0
+            # the layer is one tar with /build: unpacked straight out of the download, the tree is written once. docker pull +
+            # docker cp write it twice (2026-12-31: 28 minutes on a runner with a slow disk); they stay as the second way
+            if bash pdk/tools/ci/layer_fetch.sh "$OWNER/core-$PHOREPOC_ARCH" "$tag"; then
+              echo "unpacked in ${SECONDS}s"; echo "started from $img"; break
+            fi
             if docker pull "$img"; then
               echo "pulled in ${SECONDS}s"; SECONDS=0
               id=$(docker create "$img" true); docker cp "$id:/build/." build/; docker rm "$id"; echo "copied out in ${SECONDS}s"
