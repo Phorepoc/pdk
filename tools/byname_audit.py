@@ -171,8 +171,8 @@ def main():
         print("byname_audit: %s is in no ROM file, but loaded or named by: %s" % (n, " ".join(sorted(miss[n])[:6])))
     for b in bad:
         print("byname_audit: " + b)
-    print("byname_audit: %d images read, %d names not in the ROM, %d of them new, %d texts that must not be there -- %s"
-          % (count, len(miss), len(new), len(banned), "FAILED" if new or bad else "ok"))
+    print("byname_audit: %d images read, %d names not in the ROM, %d of them new, %d of %d forbidden texts found -- %s"
+          % (count, len(miss), len(new), len(found), len(banned), "FAILED" if new or bad else "ok"))
     if new:
         print("  add the missing part to the image, or a line to tools/byname.allow with the reason why it may be missing")
     return 1 if cmd == "check" and (new or bad) else 0
