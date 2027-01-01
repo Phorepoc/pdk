@@ -5,6 +5,7 @@
 # Regenerate nothing by hand without reading the replacement: `stub_audit.py dropped` lists what the registry drops now.
 D1 aifw aieventhandler.cpp
 D1 aifw aipluginfactory.cpp
+D1 aiwsplugin numerickeyhandler.cpp
 D1 akncapserver akneiksgcs.cpp
 D1 alfappservercore alfappui.cpp
 D1 alfappservercore alfbridge.cpp
@@ -15,6 +16,7 @@ D1 alfappservercore alfstreamerserver.cpp
 D1 amraudioplaycontrollerplugin amraudioplaycontrollerswdecoder.cpp
 D1 amraudiorecordcontrollerplugin amraudiorecordcontrollerswencoder.cpp
 D1 appmngr2 appmngr2scanner.cpp
+D1 bubblemanager bmmainpanecontrol.cpp
 D1 domainsrv domainsrv.cpp
 D1 etherpkt carddll.cpp
 D1 ethint ethbase.cpp
@@ -38,8 +40,10 @@ D1 mmcmonitorplugin mmcmonitorplugin.cpp
 D1 filemonitorplugin processoriginmapper.cpp
 D1 glxdatasourcemde glxdatasourcetaskmds.cpp
 D1 glxdatasourcemde glxdatasourcetaskmdsattribute.cpp
+D1 glxfullscreenview glxfullscreenviewimp.cpp
 D1 harvesterserver harvesterao.cpp
 D1 mdsserver mdsmanipulationengine.cpp
+D1 phoneengine cpemessagehandler.cpp
 D1 mmfdevsoundserver mmfdevsoundsession.cpp
 D1 mp3audioplaycontrollerplugin mp3audioplaycontrollerswdecoder.cpp
 D1 mpmserver mpmserversession.cpp
@@ -82,11 +86,14 @@ D1 avkon akndiscreetpopupcontrol.cpp
 D1 avkon aknskinnableclockface.cpp
 D1 avkonfep aknfepfnkeymanager.cpp
 D1 avkonfep aknfepuiinputstateqwerty.cpp
+D1 backend fdtransfer_cli.cpp
+D1 backend fdtransfer_srv.cpp
 D1 backend fdesc.cpp
 D1 backend ftable.cpp
 D1 backend handlefms.cpp
 D1 backend handlenms.cpp
 D1 backend handlepms.cpp
+D1 backend localif.cpp
 D1 backend upipedesc.cpp
 D1 backend uredirdesc.cpp
 D1 backend usocket.cpp
@@ -168,9 +175,11 @@ D1 libc clock_funcs.cpp
 D1 libc getaddrinfo.c
 D1 libc getenv.c
 D1 libc getnameinfo.c
+D1 libc mmap.cpp
 D1 libc recvmsg.c
 D1 libc refill.c
 D1 libc sendmsg.c
+D1 libc sysconfig.c
 D4 libc jmp_marm.cia
 D1 libc ualloc.cpp
 D1 libc ucrt0.cpp
@@ -273,6 +282,7 @@ D1 sysstatemgr ssmsession.cpp
 D1 sysversioninfo sysversioninfo.cpp
 D1 tactilevibraplugin tactilevibraplayer.cpp
 D1 tcpip6 iface.cpp
+D1 tcpip6 tcp_sap.cpp
 D1 thumbnailimageprovider thumbnailimagedecoder.cpp
 D1 thumbnailserver thumbnailserver.cpp
 D1 tonehwdevice tonehwdevice.cpp
@@ -292,6 +302,7 @@ D1 wfcinterop surfacestream.cpp
 D1 ws32 advancedpointerevent.cpp
 D1 ws32_nga rwindow.cpp
 D1 wserv inifile.cpp
+D1 wserv_nga animdll.cpp
 D1 wserv_nga client.cpp
 D1 wserv_nga cliwin.cpp
 D1 wserv_nga direct.cpp
@@ -403,3 +414,5 @@ D1 peninputlayoutcontrol peninputlayoutcontrolgroup.cpp
 D1 scdv bmdraw1.cpp
 D1 libwfc owfimage.c
 D1 logcli logtype.cpp
+D1 etherpkt cardio.cpp
+D1 iptransportimpl ipcpr_states.cpp
