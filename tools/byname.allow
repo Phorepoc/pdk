@@ -3,7 +3,7 @@
 #
 #reason open      a part of a function the images offer or should offer; to be built
 #reason feature   belongs to a function that the images leave out as a whole (DRM, device management and firmware update, synchronisation,
-#                 voice recognition, web widgets, network positioning, internet calls, device encryption)
+#                 voice recognition, web widgets, network positioning, internet calls, device encryption, dialling prefixes of one country)
 #reason startlist only the release's start-up lists name it; the program itself was never published, or its function is left out
 #reason adapt     the phone maker's part behind a reference plug-in; the reference plug-in answers without it
 #reason board     only some boards carry it
@@ -14,8 +14,6 @@
 ftokenserver.exe open
 # rights of scripts
 rtsecmgrserver.exe open
-# a ringing tone sent as a text message has no viewer (rtp.rsc of the parser of business cards names it)
-ringtonebio.dll open
 keyeventfw.dll open
 commonuimpengineapiloader.dll open
 secsettingsserver.exe open
@@ -24,7 +22,7 @@ simstatus.dll open
 trui.exe open
 usbsvr.exe open
 usbwatcher.exe open
-profilesettingsmonitor.exe open
+profilesettingsmonitor.exe startlist
 rlock.exe open
 thumbagdaemon.exe open
 locationmanagerserver.exe open
@@ -33,15 +31,14 @@ updatesystemcolorlist.exe open
 aknkeyrotator.dll open
 aknpictographimpl.dll open
 graphicsresourcewrapper.dll open
-dialutils.dll open
+dialutils.dll feature
 dnsproxy.exe open
 blacklistserver.exe open
 cbsserver.exe open
 sensordatacompensatorplugin.dll open
 mdswatchdog.exe open
-alwaysonlinestarter.exe open
-emailservermonitor.exe open
-gsserver.exe open
+emailservermonitor.exe startlist
+gsserver.exe startlist
 bsinstall.exe open
 cafhelper.dll open
 ssmmapperutilstub.dll open
@@ -141,3 +138,22 @@ opheblehost.dll text
 phorepoc-ssl.dll text
 powershell.exe text
 pwsh.exe text
+
+# programs named without the ending (RProcess::Create takes that too)
+tacticonserver.exe open
+# virtual private networks
+vpnmanager.exe open
+policyengineserver.exe feature
+scpserver.exe feature
+feedsserver.exe feature
+musmanagerserver.exe feature
+comsdbgsvr.exe text
+alfredserver.exe text
+browserng.exe text
+console.exe text
+mmfaudioserver.exe text
+drmplayserver.exe feature
+# the location service comes with the boards that have a receiver
+eposserver.exe board
+phonebook.exe text
+wserv.exe text

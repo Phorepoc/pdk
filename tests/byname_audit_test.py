@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Checks tools/byname_audit.py: a library that is only loaded by name and is in no ROM file fails, in 8-bit and 16-bit text; a
-# listed one passes; a line without a defined reason fails; images that cannot be found fail; tools/byname.allow itself is sound;
+# listed one passes; a program of the source named without its ending fails; a line without a defined reason fails; images that cannot be found fail; tools/byname.allow itself is sound;
 # a text a layer bans (registry/not_in_images.txt) fails, and so does a line there without a reason.
 # Run: python3 pdk/tests/byname_audit_test.py
 import os
@@ -54,6 +54,14 @@ def main() -> int:
         assert run() == 0, "a library that is in the ROM must pass"
         write(os.path.join(img, "euser.dll"), b"\0load late.exe now\0")
         assert run() == 1, "an 8-bit name must fail"
+        write(os.path.join(img, "euser.dll"), b"\0")
+        write(os.path.join(build, "symbian", "pkg", "group", "helper.mmp"), b"target  HelpServer.exe\ntargettype exe\n")
+        write(os.path.join(build, "symbian", "pkg", "tests", "t.mmp"), b"TARGET window1.exe\n")
+        write(os.path.join(img, "euser.dll"), b"\0\0" + "window1".encode("utf-16-le") + b"\0\0")
+        assert run() == 0, "a program of the tests is no server"
+        write(os.path.join(img, "euser.dll"), b"\0\0" + "helpserver".encode("utf-16-le") + b"\0\0")
+        assert run() == 1, "a program named without its ending must fail"
+        assert run("#reason open x\nhelpserver.exe open\n") == 0, "a listed program must pass"
         write(os.path.join(img, "euser.dll"), b"\0")
         rom("App.exe", "euser.dll", "Window.dll", "gone.dll")
         assert run() == 1, "images that cannot be found must fail"

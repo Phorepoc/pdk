@@ -11,7 +11,9 @@ the call returns KErrNotFound on the device, and most callers say nothing. The a
 way, because the library with its window (aknalarmservice.dll) was in none of them.
 
 The audit reads the images the ROM stages (the args file `phe image` leaves in the build folder) and collects every
-"name.dll" / "name.exe" in them, as 8-bit or 16-bit text. A name that no ROM file carries needs a line in tools/byname.allow:
+"name.dll" / "name.exe" in them, as 8-bit or 16-bit text. RProcess::Create also takes a name without an ending ("SignalServer"), so
+the programs of the source that are in no ROM file are looked for by their bare name too, as a 16-bit text that stands alone.
+A name that no ROM file carries needs a line in tools/byname.allow:
 
     <name> <reason>
 
@@ -39,6 +41,9 @@ ROM_ARGS = (os.path.join("rom", "p64work", "rom.args"), os.path.join("rom", "ful
 BINARY = (".dll", ".exe", ".ldd", ".pdd", ".fsy", ".fxt", ".prt", ".csy", ".tsy", ".cpm", ".agt", ".nif", ".loc", ".rsc")
 WIDE = re.compile(rb"(?:[A-Za-z0-9_\-\[\]{}.]\x00){2,60}\.\x00(?:[dD]\x00[lL]\x00[lL]|[eE]\x00[xX]\x00[eE])\x00")
 NARROW = re.compile(rb"[A-Za-z0-9_\-]{2,60}\.(?:[dD][lL][lL]|[eE][xX][eE])(?![A-Za-z0-9])")
+BARE = re.compile(rb"(?<![A-Za-z0-9_\-.\\]\x00)(?:[A-Za-z0-9_\-]\x00){5,60}(?![A-Za-z0-9_\-.]\x00)")
+TARGET = re.compile(r"^\s*TARGET\s+([A-Za-z0-9_\-]+)\.exe\b", re.I | re.M)
+NOT_PRODUCT = {".git", "test", "tests", "tsrc", "internal", "examples", "testcases", "e32test", "msgtest", "cameraunittest"}
 VERSION = re.compile(r"\{[0-9a-fA-F]+\}|\[[0-9a-fA-F]+\]")
 
 
@@ -72,6 +77,31 @@ def mentioned(data):
     names = {m.group().decode("utf-16-le") for m in WIDE.finditer(data)} | {m.group().decode("ascii") for m in NARROW.finditer(data)}
     names = {VERSION.sub("", n).lower() for n in names}
     return {n for n in names if not re.search(r"[\[\]{}]", n)}        # "[filename.dll": a pattern in a help text
+
+
+def source_programs(root):
+    """{name without .exe, lower case} of every program a project file (.mmp) below root builds; tests and examples left out."""
+    names = set()
+    for d, dirs, files in os.walk(root, followlinks=True):
+        dirs[:] = [x for x in dirs if x.lower() not in NOT_PRODUCT]
+        for f in files:
+            if f.lower().endswith(".mmp"):
+                with open(os.path.join(d, f), encoding="latin-1") as mmp:
+                    names.update(m.group(1).lower() for m in TARGET.finditer(mmp.read()))
+    return names
+
+
+def bare_names(files, programs):
+    """{"name.exe": {images}}: programs of the source in no ROM file whose bare name is a text of its own in an image."""
+    absent, out = {p for p in programs if p + ".exe" not in files}, collections.defaultdict(set)
+    for name, built in files.items():
+        if name.endswith(BINARY) and os.path.isfile(built):
+            with open(built, "rb") as f:
+                for m in BARE.finditer(f.read()):
+                    word = m.group().decode("utf-16-le").lower()
+                    if word in absent:
+                        out[word + ".exe"].add(name)
+    return out
 
 
 def load_banned(dirs=None):
@@ -151,6 +181,8 @@ def main():
     files = rom_files(rom)
     banned, bad = load_banned()
     miss, count, unread, found = missing(files, banned)
+    for n, images in bare_names(files, source_programs(os.path.join(CORE, "symbian"))).items():
+        miss[n] |= images
     allow, more = load_allow()
     bad += more
     for t in sorted(found):
