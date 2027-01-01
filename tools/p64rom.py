@@ -52,7 +52,7 @@ def read_args(path):
             continue
         if not opt.startswith("--"):
             raise SystemExit("p64rom: %s:%d: expected an option, got %r" % (path, i + 1, opt))
-        if "=" in opt and opt.split("=", 1)[0] in ("--xip", "--data", "--builtin-device"):
+        if "=" in opt and opt.split("=", 1)[0] in ("--xip", "--data", "--builtin-device", "--patch-data"):
             o, v = opt.split("=", 1)
             out.append((o, v))
             i += 1
@@ -95,6 +95,36 @@ def with_limits(rom, data):
     return bytes(data)
 
 
+def parse_patches(values):
+    """{dll leaf: [(ordinal, value)]} of the --patch-data values 'DLL@ORDINAL=VALUE' (rombuild.py's option as well)"""
+    out = {}
+    for v in values:
+        name, _, rest = v.partition("@")
+        ordinal, eq, value = rest.partition("=")
+        if not (name and eq and ordinal.isdigit()):
+            raise SystemExit("--patch-data %s: not DLL@ORDINAL=VALUE" % v)
+        out.setdefault(name.lower(), []).append((int(ordinal), int(value, 0)))
+    return out
+
+
+def patch_data(rom, data, patches):
+    """The image with other values for its exported constants (TInt / TUint32), as the release's `patchdata` lines set them."""
+    data = bytearray(data)
+    code_size = struct.unpack_from("<I", data, 0x30)[0]
+    code_base = struct.unpack_from("<I", data, 0x4C)[0]
+    at, n = struct.unpack_from("<II", data, 0x58)
+    code_offset = struct.unpack_from("<I", data, 0x64)[0]
+    for ordinal, value in patches:
+        if not 1 <= ordinal <= n:
+            raise SystemExit("--patch-data %s@%d: the image exports %d" % (rom, ordinal, n))
+        off = struct.unpack_from("<Q", data, at + 8 * (ordinal - 1))[0] - code_base
+        if not 0 <= off <= code_size - 4:
+            raise SystemExit("--patch-data %s@%d: not a constant in the code section" % (rom, ordinal))
+        struct.pack_into("<I", data, code_offset + off, value & 0xFFFFFFFF)
+    e32image.set_header_crc(data)
+    return bytes(data)
+
+
 def leaf(zpath):
     return zpath.replace("/", "\\").split("\\")[-1].lower()
 
@@ -106,6 +136,7 @@ def collect(pairs, image_dirs, secondary, omit=frozenset(), omitted=None):
         for f in sorted(os.listdir(d)):
             index.setdefault(f.lower(), os.path.join(d, f))
     errors, ents, seen = [], [], {}
+    patches = parse_patches(v for o, v in pairs if o == "--patch-data")
     omitted = [] if omitted is None else omitted
     for opt, val in pairs:
         if opt not in ("--xip", "--data", "--builtin-device"):
@@ -143,6 +174,8 @@ def collect(pairs, image_dirs, secondary, omit=frozenset(), omitted=None):
             kind = KIND_EXE if uid1 == UID1_EXE else KIND_DLL
             if kind == KIND_EXE:
                 data = with_limits(rom, data)
+            if leaf(rom) in patches:
+                data = patch_data(rom, data, patches.pop(leaf(rom)))
         else:
             host = src
             if not os.path.isfile(host):
@@ -157,6 +190,7 @@ def collect(pairs, image_dirs, secondary, omit=frozenset(), omitted=None):
         seen[key] = (host, data)
         flags = 1 if kind == KIND_EXE and leaf(rom) == secondary.lower() else 0
         ents.append((rom, kind, flags, data))
+    errors += ["--patch-data %s: no such image in the ROM" % d for d in patches]
     if not errors:
         errors = unresolved(ents)
     if errors:

@@ -710,6 +710,15 @@ class E32Xip:
             blocks.append((nm, offs))
         return blocks
 
+    def patch_data(self, ordinal, value):
+        """Another value for an exported constant (TInt / TUint32) of the image, as the release's `patchdata` lines set it."""
+        if not 1 <= ordinal <= self.export_count:
+            raise SystemExit("--patch-data %s@%d: the image exports %d" % (self.zname, ordinal, self.export_count))
+        off = self.exports[ordinal - 1] - self.link_code_base
+        if not 0 <= off <= len(self.code) - 4:
+            raise SystemExit("--patch-data %s@%d: not a constant in the code section" % (self.zname, ordinal))
+        struct.pack_into("<I", self.code, off, value & 0xFFFFFFFF)
+
     def export_run(self, e):
         """The run-time address of an export given at its link address. An exported STATIC (Qt 4 exports
         QListData::shared_null & co, which its inline code refcounts) lives in the DLL's data, so it moves with the
@@ -1469,6 +1478,9 @@ def main(argv=None):
                     help="with --section: a kernel-linked device driver's ROM file, "
                     r"'Z-path=ldd|pdd:<id>', e.g. 'Sys\Bin\enet.ldd=ldd:1' (xboot.cpp patches "
                     "its entry point + export 1 by id). Repeatable.")
+    ap.add_argument("--patch-data", action="append", default=[],
+                    help="another value for an exported constant of an XIP image, as the release's `patchdata` lines: "
+                    "'DLL@ORDINAL=VALUE', e.g. 'netups.dll@1=1'. Repeatable.")
     ap.add_argument("--placement", help="stable file placement: the JSON map of per-file ROM slots (read, and rewritten after "
                     "the build); env ROM_PLACEMENT does the same. FULL=1 / ROM_PLACEMENT_FRESH=1 ignores the old map and packs "
                     "compactly. Files keep their address while they fit their slot, so a delta push sends only what changed.")
@@ -1489,11 +1501,22 @@ def main(argv=None):
         data.append(spec)
     args.data = data
 
+    def patched(imgs):
+        for spec in args.patch_data:
+            name, _, rest = spec.partition("@")
+            ordinal, eq, value = rest.partition("=")
+            hit = [i for i in imgs if i.zname.replace("/", "\\").rsplit("\\", 1)[-1].lower() == name.lower()]
+            if not (name and eq and ordinal.isdigit()) or not hit:
+                sys.exit(f"rombuild: --patch-data {spec}: " + ("no such image in the ROM" if eq else "not DLL@ORDINAL=VALUE"))
+            for i in hit:
+                i.patch_data(int(ordinal), int(value, 0))
+        return imgs
+
     rom_base = int(args.rom_base, 0)
     if args.section:
         base = int(args.section, 0)
-        imgs = [E32Xip(path, zname) for zname, _, path in
-                (spec.partition("=") for spec in args.xip)]
+        imgs = patched([E32Xip(path, zname) for zname, _, path in
+                        (spec.partition("=") for spec in args.xip)])
         dfiles = [(zn, open(p, "rb").read()) for zn, _, p in
                   (spec.partition("=") for spec in args.data)]
         devs = [(zn, v.split(":")[0], int(v.split(":")[1], 0)) for zn, _, v in
@@ -1536,6 +1559,7 @@ def main(argv=None):
             for spec in args.xip:
                 zname, _, path = spec.partition("=")
                 imgs.append(E32Xip(path, zname))
+            patched(imgs)
             xk = {}
             if args.xinfo:
                 xk = {kv.split("=")[0]: int(kv.split("=")[1], 0)
