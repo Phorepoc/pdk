@@ -216,6 +216,9 @@ D1 mpxsqlitedbplugin mpxdbplugin.cpp
 D1 mpxsqlitepodcastdbplugin mpxpodcastdbplugin.cpp
 D1 msgmedia mmsconformance.cpp
 D1 msgs msvdbadapter.cpp
+D1 msgs msvipc.cpp
+D1 msgs_sop64 msvdbadapter.cpp
+D1 msgs_sop64 msvipc.cpp
 D1 nsmldshostserver nsmldshostsession.cpp
 D1 orientationssy ssychannel.cpp
 D1 peninputgenericvkb peninputgenericlafdatamgr.cpp
