@@ -383,7 +383,10 @@ def build_resources(key: str, m, rom: str) -> int:
     for n in sorted(skip - {os.path.basename(b["rss"]).lower() for b in m.resource_blocks}):
         raise SystemExit(f"{key}: no_rsc names {n}, which its project file does not have")
     blocks = [b for b in m.resource_blocks if not _is_registration(m, b) and os.path.basename(b["rss"]).lower() not in skip]
+    man = os.path.join(ROMFILES_DIR, rom + ".romfiles")
     if not blocks:
+        if os.path.exists(man):                 # an earlier build had some: the image must not take them from there
+            os.remove(man)
         return 0
     sys.path.insert(0, os.path.join(PDK, "tools"))
     import rsc
@@ -439,7 +442,6 @@ def build_resources(key: str, m, rom: str) -> int:
             said = log.strip().splitlines()                 # (rcomp's warnings about labels come last and in any number)
             errors = [l for l in said if "error" in l.lower()] or said[-3:]
             print(f"  RSC FAIL {os.path.basename(b['rss'])}: " + " | ".join(errors[:3])[:600])
-    man = os.path.join(ROMFILES_DIR, rom + ".romfiles")
     os.makedirs(ROMFILES_DIR, exist_ok=True)
     with open(man, "w", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
