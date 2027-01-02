@@ -5,7 +5,6 @@
 # Regenerate nothing by hand without reading the replacement: `stub_audit.py dropped` lists what the registry drops now.
 D1 aifw aieventhandler.cpp
 D1 aifw aipluginfactory.cpp
-D1 aiwsplugin numerickeyhandler.cpp
 D1 akncapserver akneiksgcs.cpp
 D1 alfappservercore alfappui.cpp
 D1 alfappservercore alfbridge.cpp
@@ -16,7 +15,6 @@ D1 alfappservercore alfstreamerserver.cpp
 D1 amraudioplaycontrollerplugin amraudioplaycontrollerswdecoder.cpp
 D1 amraudiorecordcontrollerplugin amraudiorecordcontrollerswencoder.cpp
 D1 appmngr2 appmngr2scanner.cpp
-D1 bubblemanager bmmainpanecontrol.cpp
 D1 domainsrv domainsrv.cpp
 D1 etherpkt carddll.cpp
 D1 ethint ethbase.cpp
@@ -43,7 +41,6 @@ D1 glxdatasourcemde glxdatasourcetaskmdsattribute.cpp
 D1 glxfullscreenview glxfullscreenviewimp.cpp
 D1 harvesterserver harvesterao.cpp
 D1 mdsserver mdsmanipulationengine.cpp
-D1 phoneengine cpemessagehandler.cpp
 D1 mmfdevsoundserver mmfdevsoundsession.cpp
 D1 mp3audioplaycontrollerplugin mp3audioplaycontrollerswdecoder.cpp
 D1 mpmserver mpmserversession.cpp
@@ -302,7 +299,6 @@ D1 wfcinterop surfacestream.cpp
 D1 ws32 advancedpointerevent.cpp
 D1 ws32_nga rwindow.cpp
 D1 wserv inifile.cpp
-D1 wserv_nga animdll.cpp
 D1 wserv_nga client.cpp
 D1 wserv_nga cliwin.cpp
 D1 wserv_nga direct.cpp
@@ -388,7 +384,6 @@ D1 directgdi_sop64 directgdifont.cpp
 D1 fstokenserver ccertstoreconduit.cpp
 D1 fstokenserver cfscertappsserver.cpp
 D1 fstokenserver filecertstore.cpp
-D1 fstokenserver openedkeys.cpp
 D1 gdi_sop64 font.cpp
 D1 x509 x509cert.cpp
 D1 taskswitcher tsfastswaparea.cpp
@@ -404,6 +399,7 @@ D1 aknnotify aknsignalnotify.cpp
 D1 avkon aknindicatorpopupcontent.cpp
 D1 avkon aknsignal.cpp
 D1 wlmserversrv core_operation_get_available_iaps.cpp
+D1 wlmserversrv core_operation_roam.cpp
 D1 avkon aknlayoutconfig.cpp
 D1 pseudovg pseodovgrendererimpl.cpp
 D1 scdv fastblend.cpp
