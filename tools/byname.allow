@@ -37,6 +37,8 @@ blacklistserver.exe open
 cbsserver.exe open
 sensordatacompensatorplugin.dll open
 mdswatchdog.exe open
+# a mailbox that is asked at intervals
+alwaysonlinestarter.exe open
 emailservermonitor.exe startlist
 gsserver.exe startlist
 bsinstall.exe open
