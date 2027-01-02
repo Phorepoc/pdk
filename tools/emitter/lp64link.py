@@ -502,6 +502,7 @@ class _BaseMmp:
         self.deffile = b["def_"]
         self.stack = b.get("stack", 0)
         self.heap = b.get("heap", (0, 0))
+        self.vendorid = 0x70000001                             # the three programs' mmps: VENDORID 0x70000001
 
     def def_path(self):
         return None
