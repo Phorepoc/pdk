@@ -159,7 +159,7 @@ def read_def(path):
     return [n for n in names if n]
 
 
-def build(elf_path, exports=(), entry_sym=None, exe=False, uid2=0, uid3=0, imports=(), heap=None, stack=None, caps=0):
+def build(elf_path, exports=(), entry_sym=None, exe=False, uid2=0, uid3=0, imports=(), heap=None, stack=None, caps=0, vid=0):
     """imports: [(dll name, [export names in ordinal order])]. Every dynamic relocation against an undefined
     symbol becomes an import site: the word holds the addend, the loader adds the export's run address."""
     elf = Elf64(elf_path)
@@ -313,7 +313,7 @@ def build(elf_path, exports=(), entry_sym=None, exe=False, uid2=0, uid3=0, impor
     body = bytearray(hdr.pack())
     body += struct.pack("<I", 0)
     # caps: the mmp's CAPABILITY (two words), as an ARM image carries it; the kernel's ROM builder runs a ROM EXE with it
-    body += e32.VSection(secure_id=uid3, cap1=caps & 0xFFFFFFFF, cap2=caps >> 32, exception_des=(xd | 1) if xd else 0).pack()
+    body += e32.VSection(secure_id=uid3, vendor_id=vid, cap1=caps & 0xFFFFFFFF, cap2=caps >> 32, exception_des=(xd | 1) if xd else 0).pack()
     body += b"\0" * (code_offset - len(body))
     body += code_padded + import_section + (data_padded if data else b"") + crs + drs
     struct.pack_into("<I", body, 124, len(body))
