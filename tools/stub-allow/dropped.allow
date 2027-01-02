@@ -384,6 +384,7 @@ D1 directgdi_sop64 directgdifont.cpp
 D1 fstokenserver ccertstoreconduit.cpp
 D1 fstokenserver cfscertappsserver.cpp
 D1 fstokenserver filecertstore.cpp
+D1 fstokenserver openedkeys.cpp
 D1 gdi_sop64 font.cpp
 D1 x509 x509cert.cpp
 D1 taskswitcher tsfastswaparea.cpp
