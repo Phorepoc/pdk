@@ -185,6 +185,11 @@ def main():
         miss[n] |= images
     allow, more = load_allow()
     bad += more
+    for n in list(miss):                        # a 16-bit value in front of a text can read as one more letter (100 = "d")
+        if n not in allow and (n[1:] in files or n[1:] in allow):
+            for i in miss.pop(n):
+                if n[1:] not in files:
+                    miss[n[1:]].add(i)
     for t in sorted(found):
         bad.append("%s must not be in an image (%s), but it is in: %s" % (t, banned[t], " ".join(sorted(found[t])[:6])))
     if unread:                                  # the kernel's parts sit in folders of their own; many = the audit looks in the wrong place

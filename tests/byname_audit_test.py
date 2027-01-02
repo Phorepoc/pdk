@@ -52,6 +52,11 @@ def main() -> int:
         write(os.path.join(img, "window.dll"), b"\0real\0")
         rom("App.exe", "euser.dll", "Window.dll")
         assert run() == 0, "a library that is in the ROM must pass"
+        write(os.path.join(img, "euser.dll"), b"\1\2d\0" + "late.exe".encode("utf-16-le") + b"\0\0")
+        assert run() == 1, "a name with a number in front of it that reads as a letter must fail while it is not listed"
+        assert run("#reason open x\nlate.exe open\n") == 0, "the same name must pass when it is listed"
+        write(os.path.join(img, "euser.dll"), b"\1\2d\0" + "window.dll".encode("utf-16-le") + b"\0\0")
+        assert run() == 0, "the same with a library that is in the ROM must pass"
         write(os.path.join(img, "euser.dll"), b"\0load late.exe now\0")
         assert run() == 1, "an 8-bit name must fail"
         write(os.path.join(img, "euser.dll"), b"\0")
