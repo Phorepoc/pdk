@@ -27,6 +27,7 @@ An --xip image is the 64-bit image of its 32-bit source's leaf name, else of its
 (EWSRV.EXE = wserv.exe, ECONS.DLL = econswserv.dll, estart.exe = e32strt.exe) takes the image the 32-bit ROM took. --omit names images left out on purpose; each one is reported.
 """
 import argparse
+import hashlib
 import os
 import struct
 import sys
@@ -39,6 +40,7 @@ import romlimits  # noqa: E402
 UID1_EXE, UID1_DLL = 0x1000007A, 0x10000079
 KIND_FILE, KIND_EXE, KIND_DLL, KIND_DEVICE = 0, 1, 2, 3
 PATH_MAX = 96
+PAYLOAD_MARK = r"private\e70157c2\payload.id"   # read by phesop64inst
 
 
 def read_args(path):
@@ -202,6 +204,18 @@ def collect(pairs, image_dirs, secondary, omit=frozenset(), omitted=None):
     return ents
 
 
+def payload_mark(ents):
+    """SHA-256 over the 32-bit payload (every file under sop64\\, names and contents), or None when the ROM has none. The program
+    that installs the payload compares it with the one of its last run: all files of a ROM carry the same time."""
+    files = sorted((rom.replace("/", "\\").lower(), data) for rom, kind, _, data in ents if kind == KIND_FILE)
+    h, n = hashlib.sha256(), 0
+    for rom, data in files:
+        if rom.startswith("sop64\\"):
+            h.update(struct.pack("<II", len(rom), len(data)) + rom.encode() + data)
+            n += 1
+    return h.digest() if n else None
+
+
 def empty_exports(data):
     """The ordinals whose export entry is 0 (an absent .def slot with no stub): the kernel's resolver refuses an import
     of one (P64Import, EP64ErrImports) as it does a missing DLL."""
@@ -285,6 +299,9 @@ def main(argv=None):
     ents = collect(pairs, a.images, a.secondary_name, frozenset(omit), omitted)
     for r in omitted:
         print("p64rom: omitted (%s): %s" % (a.omit, r))
+    mark = payload_mark(ents)
+    if mark:
+        ents.append((PAYLOAD_MARK, KIND_FILE, 0, mark))
     blob = pack(ents)
     with open(a.out, "wb") as f:
         f.write(blob)

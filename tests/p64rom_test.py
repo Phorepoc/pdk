@@ -108,6 +108,14 @@ def main() -> int:
         errs = p64rom.unresolved([(r"sys\bin\x.dll", p64rom.KIND_DLL, 0, bytes(dll)),
                                   (r"sys\bin\a.exe", p64rom.KIND_EXE, 0, image(True, 0, [("x.dll", ords)]))])
         assert (errs == [r"sys\bin\a.exe imports ordinal(s) 2 of x.dll, whose export entry is empty"]) if bad else not errs, errs
+    # the mark of the 32-bit payload: names and contents count, other files and the order do not
+    f = lambda rom, data: (rom, p64rom.KIND_FILE, 0, data)
+    a, b = f(r"sop64\bin32\a.dll", b"one"), f(r"sop64\bin32\b.dll", b"two")
+    mark = p64rom.payload_mark([a, b, f(r"resource\x.rsc", b"1")])
+    assert len(mark) == 32 and mark == p64rom.payload_mark([f(r"resource\x.rsc", b"2"), b, a])
+    assert mark != p64rom.payload_mark([a, f(r"sop64\bin32\b.dll", b"twO")])
+    assert mark != p64rom.payload_mark([a, f(r"sop64\bin32\c.dll", b"two")])
+    assert p64rom.payload_mark([f(r"resource\x.rsc", b"1")]) is None
     print("p64rom_test: ok")
     return 0
 
