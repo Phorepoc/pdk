@@ -377,7 +377,12 @@ def build_resources(key: str, m, rom: str) -> int:
     BUILD/epoc32/include, .rsc into BUILD/rsc/<targetpath>/, and a ROM manifest
     BUILD/romfiles/<rom>.romfiles (`<rom path>=<host path rel. to BUILD>` lines) the ROM script adds."""
     # (a plug-in's ECOM registration <target stem>.rss is handled with the image itself)
-    blocks = [b for b in m.resource_blocks if not _is_registration(m, b)]
+    # no_rsc: resource sources (names, lower case) of the project file that the image must not have, e.g. a registration
+    # that names a library no source exists for while another component registers the same type
+    skip = {n.lower() for n in C.COMPONENTS[key].get("no_rsc", ())}
+    for n in sorted(skip - {os.path.basename(b["rss"]).lower() for b in m.resource_blocks}):
+        raise SystemExit(f"{key}: no_rsc names {n}, which its project file does not have")
+    blocks = [b for b in m.resource_blocks if not _is_registration(m, b) and os.path.basename(b["rss"]).lower() not in skip]
     if not blocks:
         return 0
     sys.path.insert(0, os.path.join(PDK, "tools"))
